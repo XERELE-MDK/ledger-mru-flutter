@@ -39,7 +39,7 @@ Check a download: `sha256sum -c SHA256SUMS --ignore-missing`. More in [Linux pac
 2. **Start for real**: *Start with an empty book* removes the demo, and only the demo.
 3. **Say what you own and owe**: *Accounts → Opening balances* (cash, bank, debts). One balanced entry, not income.
 4. **Add entries** with **+**: Expense, Income or Transfer. Type amounts however you like: `1 250,50`, `1,250.50`, `1250.5`.
-5. **Read your month**: Journal, Ledger, Reports (trial balance, 6 months, budgets).
+5. **Read your month**: Journal, Ledger, Reports (trial balance, income statement, balance sheet, 6 months, budgets).
 6. **Sync your devices** (optional): point every device at the same shared folder.
 
 ## Features
@@ -48,13 +48,13 @@ Check a download: `sha256sum -c SHA256SUMS --ignore-missing`. More in [Linux pac
 |---|---|
 | ✍️ [Adding an entry](docs/entry/FUNCTIONALITY.md) | Simple mode (expense / income / transfer) or Accountant mode (pick debit and credit) |
 | 📖 [Journal](docs/journal/FUNCTIONALITY.md) · [Ledger](docs/ledger/FUNCTIONALITY.md) | The month by day; one account with its running balance |
-| 📊 [Reports](docs/reports/FUNCTIONALITY.md) | Trial balance, 6-month comparison, budgets (orange at 80 %, red past 100 %) |
-| 🗂️ [Accounts and budgets](docs/accounts-and-budgets/FUNCTIONALITY.md) | Assets, liabilities, equity, income, expenses; a monthly budget per category |
+| 📊 [Reports](docs/reports/FUNCTIONALITY.md) | Trial balance, income statement (month or year to date), balance sheet (assets against equity and liabilities), 6-month comparison, budgets (orange at 80 %, red past 100 %) |
+| 🗂️ [Accounts and budgets](docs/accounts-and-budgets/FUNCTIONALITY.md) | Assets, liabilities, equity, income, expenses; optional account numbers in classes 1–7 (French / Mauritanian chart of accounts); a monthly budget per category |
 | 🏁 [Opening balances](docs/opening-balances/FUNCTIONALITY.md) | What you have and owe on day one |
 | 🧪 [Empty book and demo](docs/empty-book-and-demo/FUNCTIONALITY.md) | Try with examples, then start clean |
 | 🏠 [Home screens](docs/home-screens/FUNCTIONALITY.md) | Overview, Editorial, T-account, Pebbles |
 | 🎨 [Themes](docs/themes/FUNCTIONALITY.md) · 🌍 [Languages](docs/languages/FUNCTIONALITY.md) | 6 themes, 3 languages (below) |
-| 📤 [Import and export](docs/import-export/FUNCTIONALITY.md) | One JSON file, merged or replaced, with a preview and Undo |
+| 📤 [Import and export](docs/import-export/FUNCTIONALITY.md) | One JSON file, merged or replaced, with a preview and Undo; the journal as CSV for spreadsheets |
 | 🔄 [Sync](docs/sync/FUNCTIONALITY.md) | Across devices through a shared folder (Syncthing…), no server |
 | 🛟 [Data safety](docs/data-safety/FUNCTIONALITY.md) | Unreadable data is kept aside, never overwritten |
 

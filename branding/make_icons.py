@@ -7,6 +7,7 @@ reference image (reference.png). Everything else is derived:
   ledger-mru-foreground.svg   adaptive-icon foreground, 108 grid
   ledger-mru.svg              full icon (rounded square), desktop + legacy Android
   ledger-mru.png              the same, 256 px
+  assets/icon/ledger-mru.png  the same, shown in Settings → About
   --android <res dir>         drawable/ic_launcher_foreground.xml + mipmap-*/ic_launcher.png
   --png <file>                one more 256 px copy (the Slint window icon)
 
@@ -108,6 +109,7 @@ def main():
           + svg_strokes(FULL_SCALE, 128, 128) + "</svg>\n")
 
     render(full_svg, BRAND / "ledger-mru.png", 256)
+    render(full_svg, BRAND.parent / "assets/icon/ledger-mru.png", 256)
     if args.png:
         render(full_svg, args.png, 256)
     if args.android:

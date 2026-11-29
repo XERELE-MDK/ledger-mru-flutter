@@ -86,14 +86,22 @@ class Segmented<T> extends StatelessWidget {
               child: InkWell(
                 onTap: () => onChanged(v),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: body(
-                      13,
-                      weight: FontWeight.w600,
-                      color: v == value ? C.text : C.n700,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 9,
+                    horizontal: 2,
+                  ),
+                  // Many options on a narrow phone: shrink rather than cut.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      style: body(
+                        13,
+                        weight: FontWeight.w600,
+                        color: v == value ? C.text : C.n700,
+                      ),
                     ),
                   ),
                 ),
@@ -198,6 +206,16 @@ class SectionHead extends StatelessWidget {
   );
 }
 
+/// Colour of an account type in tables: the "have" side (assets, income) in
+/// the second accent, the "owe / spend" side in the first, equity neutral.
+Color typeColor(String type) => switch (type) {
+  'asset' => C.g700,
+  'income' => C.g700,
+  'liability' => C.a700,
+  'expense' => C.a700,
+  _ => C.n800,
+};
+
 /// Simple table row with a flexible first column and fixed numeric columns.
 class TRow extends StatelessWidget {
   const TRow({
@@ -208,6 +226,7 @@ class TRow extends StatelessWidget {
     this.style,
     this.padding = const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
     this.border,
+    this.shaded = false,
   });
   final Widget first;
   final List<Widget> cells;
@@ -216,10 +235,14 @@ class TRow extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final BorderSide? border;
 
+  /// Every other row lightly shaded, so the eye follows a line across.
+  final bool shaded;
+
   @override
   Widget build(BuildContext context) => Container(
     padding: padding,
     decoration: BoxDecoration(
+      color: shaded ? C.n100.withValues(alpha: .55) : null,
       border: Border(top: border ?? BorderSide(color: C.divider)),
     ),
     child: DefaultTextStyle.merge(

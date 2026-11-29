@@ -185,7 +185,7 @@ List<Widget> entryLines(
               child: Padding(
                 padding: EdgeInsets.only(left: l.dr > 0 ? 0 : 18),
                 child: Text(
-                  l.dr > 0 ? s.nameOf(l.a) : S.current.to(s.nameOf(l.a)),
+                  l.dr > 0 ? s.labelOf(l.a) : S.current.to(s.labelOf(l.a)),
                   style: body(
                     size,
                     color: boldName ? C.text : C.n800,

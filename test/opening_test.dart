@@ -65,10 +65,11 @@ void main() {
     expect(
       [for (final r in s.openingRows) (r.account.id, r.amount)],
       [
-        ('cash', 3000.0),
+        // In number order: 512, 5128, 517, 531.
         ('bank', 21000.5),
-        ('wallet', 0.0),
         ('savings', 0.0),
+        ('wallet', 0.0),
+        ('cash', 3000.0),
         ('loan', 2000.0),
       ],
     );

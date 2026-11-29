@@ -567,8 +567,12 @@ class _AccountEditorState extends State<_AccountEditor> {
   late AppState s;
   final name = TextEditingController();
   final budget = TextEditingController();
+  final code = TextEditingController();
   String type = 'expense';
   String err = '';
+
+  /// Number proposed for a new account, until the user types their own.
+  String? suggested;
 
   @override
   void initState() {
@@ -583,6 +587,18 @@ class _AccountEditorState extends State<_AccountEditor> {
                 ? a.budget.toInt().toString()
                 : a.budget.toString())
           : '';
+      code.text = a.code;
+    } else if (s.isPro) {
+      code.text = suggested = suggestCode(type, s.codesExcept(null));
+    }
+  }
+
+  /// A new type gets a new proposal, unless the user typed a number.
+  void retype(String v) {
+    type = v;
+    err = '';
+    if (suggested != null && code.text == suggested) {
+      code.text = suggested = suggestCode(v, s.codesExcept(widget.id));
     }
   }
 
@@ -590,17 +606,27 @@ class _AccountEditorState extends State<_AccountEditor> {
   void dispose() {
     name.dispose();
     budget.dispose();
+    code.dispose();
     super.dispose();
   }
 
   void save() {
     final n = name.text.trim();
     if (n.isEmpty) return setState(() => err = S.current.errAccountName);
+    final c = code.text.trim();
+    final bad = codeProblem(c, type, s.codesExcept(widget.id));
+    if (bad != null) return setState(() => err = bad);
     final b = type == 'expense' ? parseAmount(budget.text) : 0.0;
     final existing = widget.id == null ? null : s.byId[widget.id];
     final acc = existing != null
-        ? existing.copyWith(name: n, type: type, budget: b)
-        : Account(id: s.newAccountId(n), name: n, type: type, budget: b);
+        ? existing.copyWith(name: n, type: type, budget: b, code: c)
+        : Account(
+            id: s.newAccountId(n),
+            name: n,
+            type: type,
+            budget: b,
+            code: c,
+          );
     s.upsertAccount(acc);
     toast(context, S.current.accountSaved);
     Navigator.pop(context);
@@ -657,10 +683,25 @@ class _AccountEditorState extends State<_AccountEditor> {
         PillSelect<String>(
           value: type,
           items: [for (final t in typeOrder) (t, S.current.typeOption(t))],
-          onChanged: (v) => setState(() {
-            type = v;
-            err = '';
-          }),
+          onChanged: (v) => setState(() => retype(v)),
+        ),
+        gap,
+        FieldLabel(S.current.accountNumber),
+        TextField(
+          controller: code,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(8),
+          ],
+          style: body(14, num: true),
+          decoration: InputDecoration(
+            hintText: suggestCode(type, s.codesExcept(widget.id)),
+            helperText: S.current.accountNumberHint(
+              suggestCode(type, s.codesExcept(widget.id)),
+            ),
+          ),
+          onChanged: (_) => setState(() => err = ''),
         ),
         if (type == 'expense') ...[
           gap,

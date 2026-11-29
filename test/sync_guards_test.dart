@@ -42,7 +42,7 @@ void main() {
 
   Future<void> tapIn(WidgetTester tester, String label) async {
     await tester.scrollUntilVisible(
-      find.text(S.current.resetDemo),
+      find.text(label),
       300,
       scrollable: find.byType(Scrollable).first,
     );

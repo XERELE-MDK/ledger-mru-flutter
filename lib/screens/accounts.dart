@@ -14,11 +14,40 @@ class AccountsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final acc = s.sortedAccounts;
+    // Simple mode: by type. Accountant mode: by class of the chart of
+    // accounts, in number order.
+    final groups = <(String, String, List<Account>)>[
+      if (s.isPro)
+        for (var c = 1; c <= 7; c++)
+          (
+            S.current.classTitle(c),
+            '',
+            acc.where((a) => a.accountClass == c).toList()..sort(byCode),
+          )
+      else
+        for (final t in typeOrder)
+          (
+            S.current.groupLabel(t),
+            S.current.typeHint(t),
+            acc.where((a) => a.type == t).toList(),
+          ),
+    ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
       children: [
-        for (final t in typeOrder)
-          if (acc.any((a) => a.type == t)) ...[
+        if (s.isPro && s.unnumbered > 0) ...[
+          OutlinedButton.icon(
+            onPressed: () => toast(
+              context,
+              S.current.numbered(AppScope.read(context).numberAccounts()),
+            ),
+            icon: const Icon(Icons.format_list_numbered_rounded, size: 18),
+            label: Text(S.current.numberAccounts(s.unnumbered)),
+          ),
+          const SizedBox(height: 14),
+        ],
+        for (final (title, hint, list) in groups)
+          if (list.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
               child: Row(
@@ -27,21 +56,22 @@ class AccountsScreen extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      S.current.groupLabel(t).toUpperCase(),
+                      title.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: caps(11, color: C.text, weight: FontWeight.w700),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      S.current.typeHint(t),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: body(11, color: C.n700),
+                  if (hint.isNotEmpty) const SizedBox(width: 8),
+                  if (hint.isNotEmpty)
+                    Flexible(
+                      child: Text(
+                        hint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: body(11, color: C.n700),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -50,7 +80,7 @@ class AccountsScreen extends StatelessWidget {
               padding: const EdgeInsets.all(4),
               child: Column(
                 children: [
-                  for (final a in acc.where((a) => a.type == t))
+                  for (final a in list)
                     Tappable(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -63,16 +93,34 @@ class AccountsScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  a.name,
+                                Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      if (s.isPro && a.code.isNotEmpty)
+                                        TextSpan(
+                                          text: '${a.code}  ',
+                                          style: body(
+                                            13,
+                                            num: true,
+                                            weight: FontWeight.w700,
+                                            color: typeColor(a.type),
+                                          ),
+                                        ),
+                                      TextSpan(text: a.name),
+                                    ],
+                                  ),
                                   style: body(14, weight: FontWeight.w600),
                                 ),
                                 Text(
-                                  a.type == 'expense' && a.budget > 0
-                                      ? S.current.budgetPerMonth(f0(a.budget))
-                                      : (t == 'income' || t == 'expense'
-                                            ? S.current.totalToDate
-                                            : S.current.balanceToday),
+                                  [
+                                    if (s.isPro) S.current.typeLabel(a.type),
+                                    a.type == 'expense' && a.budget > 0
+                                        ? S.current.budgetPerMonth(f0(a.budget))
+                                        : (a.type == 'income' ||
+                                                  a.type == 'expense'
+                                              ? S.current.totalToDate
+                                              : S.current.balanceToday),
+                                  ].join(' · '),
                                   style: body(11.5, color: C.n700),
                                 ),
                               ],

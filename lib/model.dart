@@ -24,11 +24,16 @@ class Account {
     required this.type,
     this.budget = 0,
     this.updatedAt = 0,
+    this.code = '',
   });
   final String id;
   final String name;
   final String type;
   final double budget;
+
+  /// Account number in the chart of accounts ("512", "6061"…), '' = none.
+  /// Its first digit is the class ([accountClass]).
+  final String code;
 
   /// Last edit in ms since the epoch (0 = demo / never edited). Newest wins on merge.
   final int updatedAt;
@@ -38,12 +43,14 @@ class Account {
     String? type,
     double? budget,
     int? updatedAt,
+    String? code,
   }) => Account(
     id: id,
     name: name ?? this.name,
     type: type ?? this.type,
     budget: budget ?? this.budget,
     updatedAt: updatedAt ?? this.updatedAt,
+    code: code ?? this.code,
   );
 
   bool sameAs(Account o) =>
@@ -51,7 +58,15 @@ class Account {
       name == o.name &&
       type == o.type &&
       budget == o.budget &&
+      code == o.code &&
       updatedAt == o.updatedAt;
+
+  /// Class in the chart of accounts (1 to 7): the first digit of [code], or
+  /// the usual class of the type when there is no number.
+  int get accountClass {
+    final d = code.isEmpty ? 0 : code.codeUnitAt(0) - 0x30;
+    return d >= 1 && d <= 7 ? d : defaultClass[type] ?? 5;
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -59,6 +74,7 @@ class Account {
     'type': type,
     if (budget > 0) 'budget': budget,
     if (updatedAt != 0) 'updatedAt': updatedAt,
+    if (code.isNotEmpty) 'code': code,
   };
   factory Account.fromJson(Map<String, dynamic> j) => Account(
     id: j['id'] as String,
@@ -66,7 +82,68 @@ class Account {
     type: j['type'] as String,
     budget: (j['budget'] as num?)?.toDouble() ?? 0,
     updatedAt: (j['updatedAt'] as num?)?.toInt() ?? 0,
+    code: (j['code'] as String?)?.trim() ?? '',
   );
+}
+
+// ───────── chart of accounts (classes as in the French / Mauritanian plan) ─────────
+
+/// Usual class of each type when an account has no number.
+const defaultClass = {
+  'asset': 5,
+  'liability': 1,
+  'equity': 1,
+  'income': 7,
+  'expense': 6,
+};
+
+/// Classes an account of each type may be numbered in.
+const allowedClasses = {
+  'asset': [2, 3, 4, 5],
+  'liability': [1, 4, 5],
+  'equity': [1],
+  'income': [7],
+  'expense': [6],
+};
+
+/// Where new numbers of each type start ("6" → 601, 602…).
+const codePrefix = {
+  'asset': '51',
+  'liability': '16',
+  'equity': '10',
+  'income': '70',
+  'expense': '60',
+};
+
+/// Why [code] cannot number an account of [type], or null when it can.
+/// [others] are the numbers already used by the other accounts.
+String? codeProblem(String code, String type, Iterable<String> others) {
+  if (code.isEmpty) return null;
+  if (!RegExp(r'^[1-7][0-9]{0,7}$').hasMatch(code)) {
+    return S.current.errCodeFormat;
+  }
+  final allowed = allowedClasses[type] ?? const [];
+  if (!allowed.contains(int.parse(code[0]))) {
+    return S.current.errCodeClass(type, allowed);
+  }
+  if (others.contains(code)) return S.current.errCodeTaken(code);
+  return null;
+}
+
+/// Numbered accounts first, in number order ("512" < "5128" < "517").
+int byCode(Account a, Account b) {
+  if (a.code.isEmpty != b.code.isEmpty) return a.code.isEmpty ? 1 : -1;
+  return a.code.compareTo(b.code);
+}
+
+/// First free number for a new account of [type] ("601", then "602"…).
+String suggestCode(String type, Iterable<String> used) {
+  final taken = used.toSet();
+  final p = codePrefix[type] ?? '5';
+  for (var i = 1; ; i++) {
+    final c = '$p$i';
+    if (!taken.contains(c)) return c;
+  }
 }
 
 /// "This id was deleted at …" — lets a deletion travel to the other device.
@@ -153,25 +230,31 @@ enum AppTab { home, journal, ledger, reports, accounts }
   final now = DateTime.now();
   final today = now.day;
   final t = S.current;
-  Account acc(String id, String type, [double budget = 0]) =>
-      Account(id: id, name: t.demoAccount(id), type: type, budget: budget);
+  Account acc(String id, String type, String code, [double budget = 0]) =>
+      Account(
+        id: id,
+        name: t.demoAccount(id),
+        type: type,
+        budget: budget,
+        code: code,
+      );
   final accounts = [
-    acc('cash', 'asset'),
-    acc('bank', 'asset'),
-    acc('wallet', 'asset'),
-    acc('savings', 'asset'),
-    acc('loan', 'liability'),
-    acc('opening', 'equity'),
-    acc('salary', 'income'),
-    acc('side', 'income'),
-    acc('rent', 'expense', 8000),
-    acc('food', 'expense', 5000),
-    acc('transport', 'expense', 1500),
-    acc('utilities', 'expense', 1200),
-    acc('phone', 'expense', 600),
-    acc('eating', 'expense', 1500),
-    acc('family', 'expense', 3000),
-    acc('health', 'expense', 800),
+    acc('cash', 'asset', '531'),
+    acc('bank', 'asset', '512'),
+    acc('wallet', 'asset', '517'),
+    acc('savings', 'asset', '5128'),
+    acc('loan', 'liability', '164'),
+    acc('opening', 'equity', '101'),
+    acc('salary', 'income', '701'),
+    acc('side', 'income', '706'),
+    acc('rent', 'expense', '613', 8000),
+    acc('food', 'expense', '601', 5000),
+    acc('transport', 'expense', '624', 1500),
+    acc('utilities', 'expense', '606', 1200),
+    acc('phone', 'expense', '626', 600),
+    acc('eating', 'expense', '625', 1500),
+    acc('family', 'expense', '658', 3000),
+    acc('health', 'expense', '616', 800),
   ];
   String ym(int off) {
     final d = DateTime(now.year, now.month + off, 1);
@@ -276,7 +359,10 @@ class AppState extends ChangeNotifier {
   // UI state (not persisted)
   String month = todayStr().substring(0, 7);
   AppTab tab = AppTab.home;
-  String report = 'tb'; // tb | mom | bud
+  String report = 'tb'; // tb | is | bs | mom | bud
+
+  /// Income statement over the year to date instead of the month shown.
+  bool resultYear = false;
   String ledgerAcc = 'cash';
 
   /// Settings page shown instead of the tabs (UI state, survives the
@@ -427,6 +513,11 @@ class AppState extends ChangeNotifier {
 
   void setReport(String r) {
     report = r;
+    notifyListeners();
+  }
+
+  void setResultYear(bool v) {
+    resultYear = v;
     notifyListeners();
   }
 
@@ -685,14 +776,60 @@ class AppState extends ChangeNotifier {
     _sortedEntries = null;
   }
 
-  /// Accounts ordered asset → liability → equity → income → expense (stable).
+  /// Accounts ordered asset → liability → equity → income → expense, then by
+  /// number (numbered accounts first), then as created.
   List<Account> get sortedAccounts => _sortedAcc ??= () {
     final idx = {for (final (i, a) in accounts.indexed) a.id: i};
     return [...accounts]..sort((a, b) {
       final t = typeOrder.indexOf(a.type).compareTo(typeOrder.indexOf(b.type));
-      return t != 0 ? t : idx[a.id]!.compareTo(idx[b.id]!);
+      if (t != 0) return t;
+      final c = byCode(a, b);
+      return c != 0 ? c : idx[a.id]!.compareTo(idx[b.id]!);
     });
   }();
+
+  /// Account name, with its number in front in Accountant mode ("512 Bank").
+  String label(Account a) =>
+      isPro && a.code.isNotEmpty ? '${a.code} ${a.name}' : a.name;
+
+  /// [label] of an account id (the plain name when it was deleted).
+  String labelOf(String id) {
+    final a = byId[id];
+    return a == null ? nameOf(id) : label(a);
+  }
+
+  /// Numbers used by the accounts other than [exceptId].
+  Iterable<String> codesExcept(String? exceptId) => [
+    for (final a in accounts)
+      if (a.id != exceptId && a.code.isNotEmpty) a.code,
+  ];
+
+  /// How many accounts have no number yet.
+  int get unnumbered => accounts.where((a) => a.code.isEmpty).length;
+
+  /// Gives every account without a number the next free one of its type.
+  /// Returns how many were numbered.
+  int numberAccounts() {
+    final used = codesExcept(null).toSet();
+    final given = <String, String>{};
+    for (final a in sortedAccounts) {
+      if (a.code.isNotEmpty) continue;
+      final c = suggestCode(a.type, used);
+      used.add(c);
+      given[a.id] = c;
+    }
+    if (given.isEmpty) return 0;
+    final at = nowMs();
+    accounts = [
+      for (final a in accounts)
+        given[a.id] == null ? a : a.copyWith(code: given[a.id], updatedAt: at),
+    ];
+    deletedAccounts = deletedAccounts
+        .where((t) => !given.containsKey(t.id))
+        .toList();
+    _changed();
+    return given.length;
+  }
 
   Map<String, Account> get byId =>
       _byId ??= {for (final a in accounts) a.id: a};
@@ -757,6 +894,89 @@ class AppState extends ChangeNotifier {
             .toList()
           ..sort((a, b) => b.amt.compareTo(a.amt));
     return list;
+  }
+
+  /// Income and expenses per account between [from] and [to] (dates
+  /// included), in account order; accounts with nothing are left out.
+  ({
+    List<(Account, double)> income,
+    List<(Account, double)> expense,
+    double totalIncome,
+    double totalExpense,
+  })
+  incomeStatement(String from, String to) {
+    final sums = <String, double>{};
+    for (final e in sortedEntries) {
+      if (e.date.compareTo(from) < 0) continue;
+      if (e.date.compareTo(to) > 0) break;
+      for (final l in e.lines) {
+        sums[l.a] = (sums[l.a] ?? 0) + l.dr - l.cr;
+      }
+    }
+    List<(Account, double)> rows(String type) => [
+      for (final a in sortedAccounts)
+        if (a.type == type && (sums[a.id] ?? 0).abs() >= 0.005)
+          (a, normalBal(a, sums[a.id]!)),
+    ];
+    final inc = rows('income'), exp = rows('expense');
+    return (
+      income: inc,
+      expense: exp,
+      totalIncome: inc.fold(0.0, (t, r) => t + r.$2),
+      totalExpense: exp.fold(0.0, (t, r) => t + r.$2),
+    );
+  }
+
+  /// Balance sheet at [to]: what is had (assets) against where it comes from
+  /// (equity, the result not yet closed, and debts). With every entry
+  /// balanced, both sides are equal.
+  ({
+    List<(Account, double)> assets,
+    List<(Account, double)> equity,
+    List<(Account, double)> liabilities,
+    double result,
+    double totalAssets,
+    double totalEquity,
+    double totalLiabilities,
+  })
+  balanceSheet(String to) {
+    final raw = <String, double>{};
+    for (final e in sortedEntries) {
+      if (e.date.compareTo(to) > 0) break;
+      for (final l in e.lines) {
+        raw[l.a] = (raw[l.a] ?? 0) + l.dr - l.cr;
+      }
+    }
+    double result = 0;
+    for (final a in accounts) {
+      if (a.type == 'income' || a.type == 'expense') {
+        result -= raw[a.id] ?? 0; // credit balance = profit
+      }
+    }
+    // Lines whose account was deleted still count, on the side they lean to.
+    final known = byId;
+    double orphan = 0;
+    for (final MapEntry(:key, :value) in raw.entries) {
+      if (!known.containsKey(key)) orphan += value;
+    }
+    List<(Account, double)> rows(String type) => [
+      for (final a in sortedAccounts)
+        if (a.type == type && (raw[a.id] ?? 0).abs() >= 0.005)
+          (a, normalBal(a, raw[a.id]!)),
+    ];
+    final assets = rows('asset'),
+        equity = rows('equity'),
+        liabilities = rows('liability');
+    double sum(List<(Account, double)> r) => r.fold(0.0, (t, x) => t + x.$2);
+    return (
+      assets: assets,
+      equity: equity,
+      liabilities: liabilities,
+      result: result - orphan,
+      totalAssets: sum(assets),
+      totalEquity: sum(equity) + result - orphan,
+      totalLiabilities: sum(liabilities),
+    );
   }
 
   String fmt(num n) => f2(n, khoums);
@@ -981,15 +1201,23 @@ List<Tombstone> _unionTombstones(List<Tombstone> a, List<Tombstone> b) {
 
   // accounts: newest version of each id
   final accounts = [...local.accounts];
-  for (final a in other.accounts) {
+  for (var a in other.accounts) {
     final i = accounts.indexWhere((x) => x.id == a.id);
+    // Versions before 1.3 know nothing of account numbers: their edits
+    // never take one away.
+    if (i >= 0 && a.code.isEmpty && accounts[i].code.isNotEmpty) {
+      a = a.copyWith(code: accounts[i].code);
+    }
     if (i < 0) {
       accounts.add(a);
       r.accountsAdded++;
     } else if (a.updatedAt > accounts[i].updatedAt) {
       // Only a visible change counts (not a bare timestamp bump).
       final x = accounts[i];
-      if (x.name != a.name || x.type != a.type || x.budget != a.budget) {
+      if (x.name != a.name ||
+          x.type != a.type ||
+          x.budget != a.budget ||
+          x.code != a.code) {
         r.accountsUpdated++;
       }
       accounts[i] = a;

@@ -46,7 +46,7 @@ class LedgerScreen extends StatelessWidget {
             itemCount: acc.length,
             separatorBuilder: (_, _) => const SizedBox(width: 6),
             itemBuilder: (_, i) => Chip2(
-              label: acc[i].name,
+              label: s.label(acc[i]),
               selected: acc[i].id == la.id,
               onTap: () => s.setLedgerAcc(acc[i].id),
             ),
@@ -62,7 +62,7 @@ class LedgerScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text(la.name, style: heading(20))),
+                    Expanded(child: Text(s.label(la), style: heading(20))),
                     Tag(S.current.typeLabel(la.type), tone: TagTone.accent),
                   ],
                 ),
@@ -123,9 +123,10 @@ class LedgerScreen extends StatelessWidget {
                 S.current.colCredit,
                 S.current.colBalance,
               ], widths: w),
-              for (final (e, l, bal) in rows)
+              for (final (i, (e, l, bal)) in rows.indexed)
                 TRow(
                   widths: w,
+                  shaded: i.isOdd,
                   style: body(12, num: true),
                   first: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

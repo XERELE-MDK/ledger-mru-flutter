@@ -6,6 +6,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../about.dart';
+import '../csv.dart';
 import '../files.dart';
 import '../format.dart';
 import '../l10n.dart';
@@ -328,7 +330,77 @@ class SettingsScreen extends StatelessWidget {
             child: Text(l.resetDemo),
           ),
         ),
+
+        // ── about
+        section(l.about),
+        const _About(),
       ],
+    );
+  }
+}
+
+/// App, version, who makes it, licences.
+class _About extends StatelessWidget {
+  const _About();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = S.current;
+    Widget row(String k, String v) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(k, style: body(12.5, color: C.n700)),
+          ),
+          Expanded(child: SelectableText(v, style: body(13))),
+        ],
+      ),
+    );
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/icon/ledger-mru.png',
+                  width: 44,
+                  height: 44,
+                  errorBuilder: (_, _, _) => const SizedBox(width: 44),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(appName, style: heading(18)),
+                    Text(
+                      l.versionLabel(appVersion),
+                      style: body(12, color: C.n700),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (company.isNotEmpty) row(l.madeBy, company),
+          if (creators.isNotEmpty)
+            row(
+              l.creators,
+              creators.map((c) => '${c.$1} — ${c.$2}').join('\n'),
+            ),
+          row(l.licence, licenceName),
+          row(l.sourceCode, sourceUrl),
+          const SizedBox(height: 10),
+          Text(l.fontsLicence, style: body(11.5, color: C.n700)),
+        ],
+      ),
     );
   }
 }
@@ -544,6 +616,22 @@ class _DataPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _exportCsv(BuildContext context) async {
+    final s = AppScope.read(context);
+    try {
+      final ok = await Files.save(
+        'ledger-mru-journal-${todayStr()}.csv',
+        journalCsv(s),
+        mime: 'text/csv',
+      );
+      if (ok && context.mounted) {
+        toast(context, S.current.csvExported(csvRows(s)));
+      }
+    } catch (e) {
+      if (context.mounted) toast(context, S.current.exportFailed(e));
+    }
+  }
+
   Future<void> _import(BuildContext context) async {
     final s = AppScope.read(context);
     final String? raw;
@@ -680,6 +768,14 @@ class _DataPanel extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 14),
+        Text(S.current.csvText, style: body(12.5, color: C.n700, height: 1.45)),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _exportCsv(context),
+          icon: const Icon(Icons.table_chart_outlined, size: 18),
+          label: Text(S.current.exportCsv),
         ),
         if (AppScope.of(context).damagedCopies.isNotEmpty) ...[
           const SizedBox(height: 12),

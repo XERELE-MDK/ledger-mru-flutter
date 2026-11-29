@@ -23,6 +23,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/ledger-mru.png # Settings → About (written by branding/make_icons.py)
   # Theme fonts (static TTFs from Google Fonts, OFL) — see lib/theme.dart.
   fonts:
     - family: Caprasimo

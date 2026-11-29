@@ -233,7 +233,7 @@ void main() {
           s.setHomeStyle(style);
           for (final tab in AppTab.values) {
             s.setTab(tab);
-            for (final report in ['tb', 'mom', 'bud']) {
+            for (final report in ['tb', 'is', 'bs', 'mom', 'bud']) {
               if (report != 'tb' && tab != AppTab.reports) continue;
               s.setReport(report);
               await tester.pumpAndSettle();

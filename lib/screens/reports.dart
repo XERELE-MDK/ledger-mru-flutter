@@ -20,7 +20,9 @@ class ReportsScreen extends StatelessWidget {
       children: [
         Segmented<String>(
           options: [
-            ('tb', S.current.trialBalance),
+            ('tb', S.current.reportTb),
+            ('is', S.current.reportIs),
+            ('bs', S.current.reportBsShort),
             ('mom', S.current.monthly),
             ('bud', S.current.budgets),
           ],
@@ -29,6 +31,8 @@ class ReportsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         switch (s.report) {
+          'is' => const _IncomeStatement(),
+          'bs' => const _BalanceSheet(),
           'mom' => const _Monthly(),
           'bud' => const _Budgets(),
           _ => const _TrialBalance(),
@@ -37,6 +41,73 @@ class ReportsScreen extends StatelessWidget {
     );
   }
 }
+
+/// "30 Nov 2026" (or "2026年11月30日"): the last day of [ym].
+String monthEnd(String ym) {
+  final d = dayShort('$ym-${pad2(daysIn(ym))}');
+  return S.current.lang == 'ja'
+      ? '${ym.substring(0, 4)}年$d'
+      : '$d ${ym.substring(0, 4)}';
+}
+
+/// Groups of accounts for a table: by class in Accountant mode, by type
+/// otherwise. Empty groups are left out.
+List<(String, List<T>)> groupRows<T>(
+  AppState s,
+  List<T> rows,
+  Account Function(T) acc,
+) {
+  if (s.isPro) {
+    return [
+      for (var c = 1; c <= 7; c++)
+        (
+          S.current.classTitle(c),
+          rows.where((r) => acc(r).accountClass == c).toList()
+            ..sort((x, y) => byCode(acc(x), acc(y))),
+        ),
+    ].where((g) => g.$2.isNotEmpty).toList();
+  }
+  return [
+    for (final t in typeOrder)
+      (S.current.groupLabel(t), rows.where((r) => acc(r).type == t).toList()),
+  ].where((g) => g.$2.isNotEmpty).toList();
+}
+
+/// Small uppercase title above a group of rows.
+class GroupTitle extends StatelessWidget {
+  const GroupTitle(this.text, {super.key, this.color});
+  final String text;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 12, 2, 4),
+    child: Text(
+      text.toUpperCase(),
+      style: caps(10.5, color: color ?? C.n800, weight: FontWeight.w700),
+    ),
+  );
+}
+
+/// Account name with its number (Accountant mode) and type underneath.
+Widget accountCell(AppState s, Account a, {bool type = false}) => Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    Text.rich(
+      TextSpan(
+        children: [
+          if (s.isPro && a.code.isNotEmpty)
+            TextSpan(
+              text: '${a.code}  ',
+              style: TextStyle(color: typeColor(a.type)),
+            ),
+          TextSpan(text: a.name),
+        ],
+      ),
+      style: body(12.5, weight: FontWeight.w600),
+    ),
+    if (type) Text(S.current.typeLabel(a.type), style: body(11, color: C.n700)),
+  ],
+);
 
 class _TrialBalance extends StatelessWidget {
   const _TrialBalance();
@@ -60,6 +131,8 @@ class _TrialBalance extends StatelessWidget {
     }
     final balanced = (tDr - tCr).abs() < 0.01;
     const w = [80.0, 80.0];
+    const pad = EdgeInsets.symmetric(vertical: 8, horizontal: 4);
+    final groups = groupRows(s, rows, (r) => r.$1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -69,17 +142,13 @@ class _TrialBalance extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  S.current.balancesAsAt(
-                    S.current.lang == 'ja'
-                        ? '${ym.substring(0, 4)}年${dayShort('$ym-${pad2(daysIn(ym))}')}'
-                        : '${dayShort('$ym-${pad2(daysIn(ym))}')} ${ym.substring(0, 4)}',
-                  ),
+                  S.current.balancesAsAt(monthEnd(ym)),
                   style: body(12, color: C.n700),
                 ),
               ),
               Tag(
                 balanced ? S.current.balanced : S.current.outOfBalance,
-                tone: TagTone.accent2,
+                tone: balanced ? TagTone.accent2 : TagTone.accent,
               ),
             ],
           ),
@@ -93,34 +162,48 @@ class _TrialBalance extends StatelessWidget {
               THead(
                 [S.current.colAccount, S.current.colDebit, S.current.colCredit],
                 widths: w,
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
               ),
-              for (final (a, r) in rows)
-                TRow(
-                  widths: w,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 2,
-                  ),
-                  style: body(12.5, num: true),
-                  first: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(a.name, style: body(12.5, weight: FontWeight.w600)),
-                      Text(
-                        S.current.typeLabel(a.type),
-                        style: body(11, color: C.n700),
-                      ),
+              for (final (title, list) in groups) ...[
+                GroupTitle(title),
+                for (final (i, (a, r)) in list.indexed)
+                  TRow(
+                    widths: w,
+                    padding: pad,
+                    shaded: i.isOdd,
+                    style: body(12.5, num: true),
+                    first: accountCell(s, a),
+                    cells: [
+                      Text(r > 0 ? s.fmt(r) : ''),
+                      Text(r < 0 ? s.fmt(-r) : ''),
                     ],
                   ),
-                  cells: [
-                    Text(r > 0 ? s.fmt(r) : ''),
-                    Text(r < 0 ? s.fmt(-r) : ''),
-                  ],
-                ),
+                if (list.length > 1)
+                  TRow(
+                    widths: w,
+                    padding: pad,
+                    style: body(
+                      12,
+                      weight: FontWeight.w700,
+                      num: true,
+                      color: C.n800,
+                    ),
+                    first: Text(S.current.subtotal),
+                    cells: [
+                      for (final sign in [1, -1])
+                        Text(() {
+                          final v = list.fold(
+                            0.0,
+                            (t, x) => t + (x.$2 * sign > 0 ? x.$2 * sign : 0),
+                          );
+                          return v == 0 ? '' : s.fmt(v);
+                        }()),
+                    ],
+                  ),
+              ],
               TRow(
                 widths: w,
-                padding: const EdgeInsets.fromLTRB(2, 10, 2, 6),
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
                 border: BorderSide(color: C.text, width: 2),
                 style: body(13, weight: FontWeight.w700, num: true),
                 first: Text(S.current.total),
@@ -130,6 +213,334 @@ class _TrialBalance extends StatelessWidget {
           ),
         ),
         if (s.hints) ...[const SizedBox(height: 10), Hint(S.current.tbHint)],
+      ],
+    );
+  }
+}
+
+/// A line of a statement: label on the left, amount on the right.
+class _Line extends StatelessWidget {
+  const _Line({
+    required this.label,
+    required this.amount,
+    this.shaded = false,
+    this.strong = false,
+    this.share,
+    this.color,
+  });
+  final Widget label;
+  final String amount;
+  final bool shaded, strong;
+
+  /// Part of the group's total, drawn as a thin bar under the line.
+  final double? share;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+    decoration: BoxDecoration(
+      color: shaded ? C.n100.withValues(alpha: .55) : null,
+      border: Border(
+        top: strong
+            ? BorderSide(color: C.text, width: 1.5)
+            : BorderSide(color: C.divider),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: DefaultTextStyle.merge(
+                style: strong ? body(13, weight: FontWeight.w700) : null,
+                child: label,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              amount,
+              style: body(
+                strong ? 13.5 : 12.5,
+                num: true,
+                weight: strong ? FontWeight.w800 : FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+        if (share != null) ...[
+          const SizedBox(height: 5),
+          Bar(fraction: share!, color: color ?? C.n500, height: 4),
+        ],
+      ],
+    ),
+  );
+}
+
+class _IncomeStatement extends StatelessWidget {
+  const _IncomeStatement();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final ym = s.month;
+    final from = s.resultYear ? '${ym.substring(0, 4)}-01-01' : '$ym-01';
+    final to = '$ym-${pad2(daysIn(ym))}';
+    final r = s.incomeStatement(from, to);
+    final result = r.totalIncome - r.totalExpense;
+    final profit = result >= 0;
+    String day(String d) => S.current.lang == 'ja'
+        ? '${d.substring(0, 4)}年${dayShort(d)}'
+        : '${dayShort(d)} ${d.substring(0, 4)}';
+
+    Widget block(
+      String title,
+      List<(Account, double)> rows,
+      double total,
+      String totalLabel,
+      Color color,
+    ) => Panel(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GroupTitle(title, color: color),
+          for (final (i, (a, v)) in rows.indexed)
+            _Line(
+              shaded: i.isOdd,
+              label: accountCell(s, a),
+              amount: s.fmt(v),
+              share: total > 0 ? v / total : 0,
+              color: color,
+            ),
+          _Line(strong: true, label: Text(totalLabel), amount: s.fmt(total)),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Segmented<bool>(
+          options: [
+            (false, S.current.periodMonth),
+            (true, S.current.periodYear),
+          ],
+          value: s.resultYear,
+          onChanged: s.setResultYear,
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            S.current.periodFromTo(day(from), day(to)),
+            style: body(12, color: C.n700),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (r.income.isEmpty && r.expense.isEmpty)
+          Hint(S.current.isEmpty)
+        else ...[
+          block(
+            S.current.revenue,
+            r.income,
+            r.totalIncome,
+            S.current.totalRevenue,
+            C.g700,
+          ),
+          const SizedBox(height: 10),
+          block(
+            S.current.charges,
+            r.expense,
+            r.totalExpense,
+            S.current.totalCharges,
+            C.a700,
+          ),
+          const SizedBox(height: 10),
+          Panel(
+            color: profit ? C.g200 : C.a100,
+            radius: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    S.current.resultLine(profit),
+                    style: body(
+                      14,
+                      weight: FontWeight.w700,
+                      color: profit ? C.g900 : C.a900,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${profit ? '+' : '−'}${s.fmt(result.abs())}',
+                  style: heading(20, color: profit ? C.g900 : C.a900),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (s.hints) ...[const SizedBox(height: 10), Hint(S.current.isHint)],
+      ],
+    );
+  }
+}
+
+class _BalanceSheet extends StatelessWidget {
+  const _BalanceSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final ym = s.month;
+    final b = s.balanceSheet('$ym-31');
+    final balanced =
+        (b.totalAssets - b.totalEquity - b.totalLiabilities).abs() < 0.01;
+
+    List<Widget> rows(List<(Account, double)> list, Color color) => [
+      for (final (i, (a, v)) in list.indexed)
+        _Line(
+          shaded: i.isOdd,
+          label: accountCell(s, a),
+          amount: s.fmt(v),
+          color: v < 0 ? C.a700 : null,
+        ),
+    ];
+
+    List<Widget> grouped(List<(Account, double)> list, Color color) => [
+      for (final (title, g) in groupRows(s, list, (r) => r.$1)) ...[
+        if (s.isPro) GroupTitle(title, color: color),
+        ...rows(g, color),
+      ],
+    ];
+
+    Widget side({
+      required String title,
+      required String hint,
+      required Color color,
+      required List<Widget> children,
+      required String totalLabel,
+      required double total,
+    }) => Panel(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 4,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: title,
+                  style: heading(18, color: color),
+                ),
+                TextSpan(
+                  text: '   $hint',
+                  style: body(12, color: C.n700),
+                ),
+              ],
+            ),
+          ),
+          ...children,
+          _Line(strong: true, label: Text(totalLabel), amount: s.fmt(total)),
+        ],
+      ),
+    );
+
+    final assets = side(
+      title: S.current.assetsSide,
+      hint: S.current.assetsSideHint,
+      color: C.g700,
+      totalLabel: S.current.totalAssets,
+      total: b.totalAssets,
+      children: [
+        if (!s.isPro) GroupTitle(S.current.groupLabel('asset'), color: C.g700),
+        ...grouped(b.assets, C.g700),
+      ],
+    );
+    final passif = side(
+      title: S.current.liabilitiesSide,
+      hint: S.current.liabilitiesSideHint,
+      color: C.a700,
+      totalLabel: S.current.totalLiabilities,
+      total: b.totalEquity + b.totalLiabilities,
+      children: [
+        GroupTitle(S.current.equityBlock, color: C.a700),
+        ...rows(b.equity, C.a700),
+        _Line(
+          shaded: b.equity.length.isOdd,
+          label: Text(
+            S.current.resultToDate,
+            style: body(12.5, weight: FontWeight.w600),
+          ),
+          amount: s.fmt(b.result),
+          color: b.result < 0 ? C.a700 : C.g700,
+        ),
+        _Line(
+          label: Text(S.current.subtotal, style: body(12, color: C.n800)),
+          amount: s.fmt(b.totalEquity),
+        ),
+        if (b.liabilities.isNotEmpty) ...[
+          GroupTitle(S.current.debtsBlock, color: C.a700),
+          ...rows(b.liabilities, C.a700),
+          _Line(
+            label: Text(S.current.subtotal, style: body(12, color: C.n800)),
+            amount: s.fmt(b.totalLiabilities),
+          ),
+        ],
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  S.current.balancesAsAt(monthEnd(ym)),
+                  style: body(12, color: C.n700),
+                ),
+              ),
+              Tag(
+                balanced ? S.current.balanced : S.current.outOfBalance,
+                tone: balanced ? TagTone.accent2 : TagTone.accent,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Side by side on a wide screen, one above the other on a phone.
+        LayoutBuilder(
+          builder: (context, box) => box.maxWidth >= 640
+              ? IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: assets),
+                      const SizedBox(width: 12),
+                      Expanded(child: passif),
+                    ],
+                  ),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [assets, const SizedBox(height: 12), passif],
+                ),
+        ),
+        if (s.hints) ...[const SizedBox(height: 10), Hint(S.current.bsHint)],
       ],
     );
   }

@@ -12,7 +12,11 @@ class Files {
   static const _ch = MethodChannel('ledger/files');
 
   /// Returns true when written, false when the user cancelled.
-  static Future<bool> save(String name, String content) async {
+  static Future<bool> save(
+    String name,
+    String content, {
+    String mime = 'application/json',
+  }) async {
     if (_linuxDesktop) {
       final path = await zenity([
         '--file-selection',
@@ -28,6 +32,7 @@ class Files {
     return await _ch.invokeMethod<bool>('save', {
           'name': name,
           'content': content,
+          'mime': mime,
         }) ??
         false;
   }

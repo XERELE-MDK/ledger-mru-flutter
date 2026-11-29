@@ -963,4 +963,155 @@ class S {
     'borrowed' => _t('Borrowed from brother', 'Emprunt au frère', '兄から借りた'),
     _ => key,
   };
+
+  // ───────── chart of accounts (1.3) ─────────
+  String get accountNumber => _t(
+    'Account number (optional)',
+    'Numéro de compte (facultatif)',
+    '勘定番号（任意）',
+  );
+  String accountNumberHint(String suggestion) => _t(
+    'e.g. $suggestion. The first digit is the class.',
+    'ex. $suggestion. Le premier chiffre est la classe.',
+    '例：$suggestion。最初の数字が区分です。',
+  );
+  String get errCodeFormat => _t(
+    'An account number is made of digits and starts with 1 to 7.',
+    'Un numéro de compte n’a que des chiffres et commence par 1 à 7.',
+    '勘定番号は数字のみで、1〜7で始まります。',
+  );
+  String errCodeClass(String type, List<int> classes) {
+    final c = classes.join(_t(', ', ', ', '、'));
+    return _t(
+      'An account of type ${typeLabel(type).toLowerCase()} is numbered in class $c.',
+      'Un compte de type ${typeLabel(type).toLowerCase()} se numérote en classe $c.',
+      '${typeLabel(type)}の勘定は区分$cで番号を付けます。',
+    );
+  }
+
+  String errCodeTaken(String code) => _t(
+    'Number $code is already used by another account.',
+    'Le numéro $code est déjà pris par un autre compte.',
+    '番号$codeは別の勘定で使われています。',
+  );
+  String className(int c) => switch (c) {
+    1 => _t(
+      'Capital and long-term debts',
+      'Capitaux et dettes à long terme',
+      '資本・長期負債',
+    ),
+    2 => _t('Fixed assets', 'Immobilisations', '固定資産'),
+    3 => _t('Stocks', 'Stocks', '棚卸資産'),
+    4 => _t('Third parties', 'Tiers', '債権・債務'),
+    5 => _t('Cash and bank', 'Trésorerie', '現金・預金'),
+    6 => _t('Expenses', 'Charges', '費用'),
+    _ => _t('Income', 'Produits', '収益'),
+  };
+  String classTitle(int c) => _t(
+    'Class $c · ${className(c)}',
+    'Classe $c · ${className(c)}',
+    '区分$c・${className(c)}',
+  );
+  String numberAccounts(int n) => _t(
+    'Number the $n account${n == 1 ? '' : 's'} without a number',
+    'Numéroter ${n == 1 ? 'le compte' : 'les $n comptes'} sans numéro',
+    '番号のない$n件の勘定に番号を付ける',
+  );
+  String numbered(int n) => _t(
+    '$n account${n == 1 ? '' : 's'} numbered. Tap an account to change its number.',
+    n == 1
+        ? '1 compte numéroté. Touchez un compte pour changer son numéro.'
+        : '$n comptes numérotés. Touchez un compte pour changer son numéro.',
+    '$n件の勘定に番号を付けました。勘定をタップすると番号を変更できます。',
+  );
+  String get byClass => _t('By class', 'Par classe', '区分別');
+  String get byType => _t('By type', 'Par type', '種類別');
+
+  // ───────── statements (1.3) ─────────
+  String get reportTb => _t('Balance', 'Balance', '試算表');
+  String get reportIs => _t('Result', 'Résultat', '損益');
+  String get reportBs => _t('Balance sheet', 'Bilan', '貸借対照表');
+  String get reportBsShort => _t('Sheet', 'Bilan', '貸借');
+  String get incomeStatement =>
+      _t('Income statement', 'Compte de résultat', '損益計算書');
+  String get balanceSheet => _t('Balance sheet', 'Bilan', '貸借対照表');
+  String get periodMonth => _t('Month', 'Mois', '月');
+  String get periodYear => _t('Year to date', 'Année', '年初から');
+  String periodFromTo(String from, String to) =>
+      _t('From $from to $to', 'Du $from au $to', '$fromから$toまで');
+  String get revenue => _t('Income', 'Produits', '収益');
+  String get charges => _t('Expenses', 'Charges', '費用');
+  String get totalRevenue => _t('Total income', 'Total des produits', '収益合計');
+  String get totalCharges => _t('Total expenses', 'Total des charges', '費用合計');
+  String get surplus => _t('Surplus', 'Excédent', '黒字');
+  String get deficit => _t('Deficit', 'Déficit', '赤字');
+  String resultLine(bool profit) => _t(
+    profit ? 'Result: surplus' : 'Result: deficit',
+    profit ? 'Résultat : excédent' : 'Résultat : déficit',
+    profit ? '損益：黒字' : '損益：赤字',
+  );
+  String get isEmpty => _t(
+    'No income or expense in this period.',
+    'Aucun produit ni aucune charge sur cette période.',
+    'この期間の収益・費用はありません。',
+  );
+  String get isHint => _t(
+    'Income minus expenses over the period. A surplus adds to what you own; a deficit eats into it.',
+    'Les produits moins les charges de la période. Un excédent augmente ce que vous possédez, un déficit le diminue.',
+    '期間の収益から費用を引いたもの。黒字は純資産を増やし、赤字は減らします。',
+  );
+  String get assetsSide => _t('Assets', 'Actif', '資産の部');
+  String get assetsSideHint => _t('What I have', 'Ce que j’ai', '持っているもの');
+  String get liabilitiesSide =>
+      _t('Equity and liabilities', 'Passif', '負債・純資産の部');
+  String get liabilitiesSideHint =>
+      _t('Where it comes from', 'D’où ça vient', 'その出どころ');
+  String get equityBlock => _t('Equity', 'Capitaux propres', '純資産');
+  String get debtsBlock => _t('Debts', 'Dettes', '負債');
+  String get resultToDate => _t('Result to date', 'Résultat cumulé', '累積損益');
+  String get totalAssets => _t('Total assets', 'Total actif', '資産合計');
+  String get totalLiabilities =>
+      _t('Total equity and liabilities', 'Total passif', '負債・純資産合計');
+  String get bsHint => _t(
+    'What you have (assets) always equals what it comes from: your own money (equity, including the result to date) plus what you owe (debts).',
+    'Ce que vous avez (actif) est toujours égal à son origine : votre argent à vous (capitaux propres, avec le résultat cumulé) plus ce que vous devez (dettes).',
+    '持っているもの（資産）は、その出どころ——自分のお金（累積損益を含む純資産）と借りているもの（負債）の合計と常に等しくなります。',
+  );
+  String get subtotal => _t('Subtotal', 'Sous-total', '小計');
+
+  // ───────── CSV export (1.3) ─────────
+  String get exportCsv => _t('Export CSV', 'Exporter en CSV', 'CSVで書き出し');
+  String get csvText => _t(
+    'The journal as a spreadsheet: one row per line of an entry. Opens in Excel, LibreOffice or Google Sheets.',
+    'Le journal en tableur : une ligne par ligne d’écriture. S’ouvre dans Excel, LibreOffice ou Google Sheets.',
+    '仕訳帳を表形式で：仕訳の1行ごとに1行。Excel、LibreOffice、Googleスプレッドシートで開けます。',
+  );
+  String csvExported(int n) => _t(
+    '$n line${n == 1 ? '' : 's'} exported',
+    '$n ligne${n <= 1 ? '' : 's'} exportée${n <= 1 ? '' : 's'}',
+    '$n行を書き出しました',
+  );
+  List<String> get csvHeader => [
+    _t('Date', 'Date', '日付'),
+    _t('Entry', 'N° d’écriture', '仕訳番号'),
+    _t('Account number', 'N° de compte', '勘定番号'),
+    _t('Account', 'Compte', '勘定'),
+    _t('Type', 'Type', '種類'),
+    _t('Debit', 'Débit', '借方'),
+    _t('Credit', 'Crédit', '貸方'),
+    _t('Description', 'Libellé', '摘要'),
+  ];
+
+  // ───────── about (1.3) ─────────
+  String get about => _t('About', 'À propos', 'このアプリについて');
+  String versionLabel(String v) => _t('Version $v', 'Version $v', 'バージョン$v');
+  String get madeBy => _t('Made by', 'Créée par', '制作');
+  String get creators => _t('Creators', 'Créateurs', '制作者');
+  String get licence => _t('Licence', 'Licence', 'ライセンス');
+  String get fontsLicence => _t(
+    'Fonts: SIL Open Font License 1.1.',
+    'Polices : SIL Open Font License 1.1.',
+    'フォント：SIL Open Font License 1.1。',
+  );
+  String get sourceCode => _t('Source code', 'Code source', 'ソースコード');
 }

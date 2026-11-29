@@ -22,7 +22,7 @@ The three repositories move forward with **the same number**. A release may brin
 
 ## Cutting a release
 
-1. Bump the number in `pubspec.yaml` (`version: X.Y.Z+N`, N always increasing).
+1. Bump the number in `pubspec.yaml` (`version: X.Y.Z+N`, N always increasing) and `appVersion` in `lib/about.dart` (a test checks they match).
 2. Write the `## [X.Y.Z] — date` section of `CHANGELOG.md`.
 3. Check: `tools/release_notes.sh X.Y.Z` (fails if the numbers do not match).
 4. Commit, then tag: `git tag -a vX.Y.Z -m "Ledger MRU X.Y.Z"` and `git push --follow-tags`.
