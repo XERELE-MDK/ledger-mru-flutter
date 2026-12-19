@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates every Ledger MRU icon from the GIMP logo (v1.3: ledger + bar chart,
+"""Generates every Daftar icon from the GIMP logo (v1.3: ledger + bar chart,
 with the Gamunitz badge bottom right, from branding/gamunitz/gamunitz-symbol.png).
 
 The source is branding/logo.xcf, drawn in GIMP 3.2 on a 1024 px canvas, layers

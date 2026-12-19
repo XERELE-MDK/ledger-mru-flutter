@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Linux packages of Ledger MRU (Flutter, Linux) into dist/:
+# Builds the Linux packages of Daftar (Flutter, Linux) into dist/:
 #   *.pkg.tar.zst  Arch, Manjaro…              sudo pacman -U <file>      (if makepkg is installed)
 #   *.deb          Debian 12+, Ubuntu 22.04+   sudo apt install ./<file>
 #   *.rpm          Fedora 35+, openSUSE…       sudo dnf install ./<file>  (if rpmbuild is installed)
@@ -18,7 +18,7 @@ say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 build=1; [[ ${1:-} == --no-build ]] && build=0
 
 pkg=ledger-mru-flutter
-desc="Personal double-entry ledger in ouguiya (MRU), Flutter build of the phone app"
+desc="Daftar: personal double-entry ledger in ouguiya (MRU) and other currencies, Flutter build of the phone app"
 url=https://github.com/XERELE-MDK/ledger-mru-flutter
 ver=$(grep -m1 '^version:' "$root/pubspec.yaml" | sed 's/version: *//; s/+.*//')
 bundle=$root/build/linux/x64/release/bundle

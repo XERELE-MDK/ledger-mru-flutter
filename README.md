@@ -1,4 +1,6 @@
-# Ledger MRU — Flutter
+# Daftar — Flutter
+
+*Formerly **Ledger MRU**: renamed in 1.4, when other currencies arrived. Repositories, file names and the Android package keep the old name, so updates and sync keep working.*
 
 [![CI](https://github.com/XERELE-MDK/ledger-mru-flutter/actions/workflows/ci.yml/badge.svg)](https://github.com/XERELE-MDK/ledger-mru-flutter/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/XERELE-MDK/ledger-mru-flutter)](https://github.com/XERELE-MDK/ledger-mru-flutter/releases/latest)
@@ -96,7 +98,7 @@ Each device writes **only its own file** and merges the others', so there are no
 - No account, no analytics, no ads.
 - Files are plain JSON: readable, exportable, yours. They are not encrypted.
 
-## The Ledger MRU family
+## The Daftar family
 
 | Repository | What | For |
 |---|---|---|

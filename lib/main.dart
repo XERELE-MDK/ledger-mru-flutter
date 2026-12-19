@@ -154,7 +154,7 @@ class _LedgerAppState extends State<LedgerApp> with WidgetsBindingObserver {
         child: MaterialApp(
           // New key on switch: every widget reads C.* / S.current again.
           key: ValueKey('${C.t.id}-${C.dark}-${S.current.lang}'),
-          title: 'Ledger',
+          title: 'Daftar',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
           // Material's own texts (date picker, OK / Cancel…) in the same language.

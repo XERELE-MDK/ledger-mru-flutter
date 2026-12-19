@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Ledger MRU (Flutter)
+Name=Daftar (Flutter)
 GenericName=Comptabilité personnelle
-Comment=Comptabilité personnelle en ouguiya (partie double) — même app que sur le téléphone
+Comment=Comptabilité personnelle en partie double, en ouguiya et en devises — même app que sur le téléphone
 Exec=ledger-mru-flutter
 Icon=app.mru.ledger_mru
 Terminal=false
