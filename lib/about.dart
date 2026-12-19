@@ -3,10 +3,10 @@
 // The creators and the licence of the next versions are still
 // to be decided (see the 1.3 roadmap): empty values are simply not shown.
 
-const appName = 'Ledger MRU';
+const appName = 'Daftar';
 
 /// Same as `version:` in pubspec.yaml (a test checks it).
-const appVersion = '1.2.0';
+const appVersion = '1.4.0';
 
 /// The company that makes the app (logo: branding/gamunitz/).
 const company = 'Gamunitz';

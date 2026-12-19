@@ -7,6 +7,10 @@ The three repositories ([rust](https://github.com/XERELE-MDK/ledger-mru-rust), [
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-19
+
+> 1.3.0 was never published: its changes ship here, with the currencies.
+
 ### Added
 - **Currencies**: accounts in euros, dollars or yen; entries typed in the account's currency with the rate filled in (downloaded or typed by hand); exchange rates in Settings; **revaluation** to Exchange gains (766) / Exchange losses (666) ([doc](docs/currencies/FUNCTIONALITY.md)). New optional JSON keys `cur` (account) and `fx` (line); older versions ignore them and a merge never lets them remove them.
 - **Income statement** (month or year to date) and **balance sheet** (assets against equity and liabilities) in Reports ([doc](docs/reports/FUNCTIONALITY.md)).
@@ -16,6 +20,7 @@ The three repositories ([rust](https://github.com/XERELE-MDK/ledger-mru-rust), [
 - Company: **Gamunitz** (shown in About; logo in `branding/gamunitz/`).
 - New **logo** drawn in GIMP (`branding/logo.xcf`): an open ledger with a bar chart; `branding/make_icons.py` now builds every icon from its exported layers.
 ### Changed
+- The app is now called **Daftar** (ledger, notebook in Arabic / Hassaniya) instead of Ledger MRU, since it is no longer MRU only. Repositories, file names and package ids are unchanged.
 - Trial balance grouped by type (by class in Accountant mode) with subtotals; shaded rows in reports and the ledger; numbers in front of account names in Accountant mode.
 - Accounts are sorted by number within their type.
 - Documentation and READMEs are now in English.
@@ -58,5 +63,6 @@ The three repositories ([rust](https://github.com/XERELE-MDK/ledger-mru-rust), [
 ### Fixed
 - Typing "1,250", infinite or negative amounts, fake dates on import.
 
+[1.4.0]: https://github.com/XERELE-MDK/ledger-mru-flutter/releases/tag/v1.4.0
 [1.2.0]: https://github.com/XERELE-MDK/ledger-mru-flutter/releases/tag/v1.2.0
 [1.1.3]: https://github.com/XERELE-MDK/ledger-mru-flutter/releases/tag/v1.1.3
