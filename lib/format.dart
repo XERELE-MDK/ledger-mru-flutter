@@ -102,6 +102,9 @@ String f2(num n, bool dec) {
   return '${neg ? '−' : ''}$s';
 }
 
+/// Rounds to the khoums (2 decimals), as every MRU amount is stored.
+double round2(double v) => (v * 100).round() / 100;
+
 /// Largest amount accepted in one entry (guards against "1e400" → Infinity).
 const maxAmount = 1e12;
 

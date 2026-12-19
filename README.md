@@ -51,6 +51,7 @@ Check a download: `sha256sum -c SHA256SUMS --ignore-missing`. More in [Linux pac
 | 📊 [Reports](docs/reports/FUNCTIONALITY.md) | Trial balance, income statement (month or year to date), balance sheet (assets against equity and liabilities), 6-month comparison, budgets (orange at 80 %, red past 100 %) |
 | 🗂️ [Accounts and budgets](docs/accounts-and-budgets/FUNCTIONALITY.md) | Assets, liabilities, equity, income, expenses; optional account numbers in classes 1–7 (French / Mauritanian chart of accounts); a monthly budget per category |
 | 🏁 [Opening balances](docs/opening-balances/FUNCTIONALITY.md) | What you have and owe on day one |
+| 💱 [Currencies](docs/currencies/FUNCTIONALITY.md) | Accounts in euros, dollars or yen; rates downloaded or typed by hand; revaluation with exchange gains and losses |
 | 🧪 [Empty book and demo](docs/empty-book-and-demo/FUNCTIONALITY.md) | Try with examples, then start clean |
 | 🏠 [Home screens](docs/home-screens/FUNCTIONALITY.md) | Overview, Editorial, T-account, Pebbles |
 | 🎨 [Themes](docs/themes/FUNCTIONALITY.md) · 🌍 [Languages](docs/languages/FUNCTIONALITY.md) | 6 themes, 3 languages (below) |
@@ -91,7 +92,7 @@ Each device writes **only its own file** and merges the others', so there are no
 
 ## Privacy
 
-- Everything stays on your devices; the Android app has **no Internet permission**.
+- Everything stays on your devices. The only network use is downloading **exchange rates** for currency accounts; nothing about your ledger is sent.
 - No account, no analytics, no ads.
 - Files are plain JSON: readable, exportable, yours. They are not encrypted.
 

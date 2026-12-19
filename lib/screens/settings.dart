@@ -10,6 +10,7 @@ import '../about.dart';
 import '../csv.dart';
 import '../files.dart';
 import '../format.dart';
+import '../fx.dart';
 import '../l10n.dart';
 import '../model.dart';
 import '../sheets.dart';
@@ -331,10 +332,120 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
 
+        // ── exchange rates (1.4)
+        section(l.exchangeRates),
+        const _RatesPanel(),
+
         // ── about
         section(l.about),
         const _About(),
       ],
+    );
+  }
+}
+
+/// Rates of EUR, USD and JPY in MRU: updated online, or typed by hand.
+class _RatesPanel extends StatefulWidget {
+  const _RatesPanel();
+  @override
+  State<_RatesPanel> createState() => _RatesPanelState();
+}
+
+class _RatesPanelState extends State<_RatesPanel> {
+  bool fetching = false;
+
+  Future<void> update() async {
+    final s = AppScope.read(context);
+    setState(() => fetching = true);
+    final ok = await s.updateRates();
+    if (!mounted) return;
+    setState(() => fetching = false);
+    toast(context, ok ? S.current.ratesUpdated : S.current.rateFailed);
+  }
+
+  Future<void> edit(String cur) async {
+    final s = AppScope.read(context);
+    final today = todayStr();
+    final r = s.rateOf(cur, today);
+    final ctl = TextEditingController(text: r == null ? '' : fmtRate(r));
+    final v = await showDialog<double>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(S.current.rateLabel(cur)),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(hintText: '0'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(S.current.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, parseAmount(ctl.text)),
+            child: Text(S.current.save),
+          ),
+        ],
+      ),
+    );
+    ctl.dispose();
+    if (v != null && v > 0) s.setRate(cur, today, v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final today = todayStr();
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final cur in currencies)
+            Tappable(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              onTap: () => edit(cur),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 64,
+                    child: Text(
+                      '1 $cur',
+                      style: body(14, weight: FontWeight.w700, num: true),
+                    ),
+                  ),
+                  Expanded(
+                    child: switch (s.rates.dateOf(cur, today)) {
+                      final d? => Text(
+                        '${fmtRate(s.rateOf(cur, today)!)} MRU · ${dayShort(d)} · ${s.rates.sourceOf[d] == 'manual' ? S.current.ratesManual : S.current.ratesOnline}',
+                        style: body(13, num: true),
+                      ),
+                      null => Text('—', style: body(13, color: C.n700)),
+                    },
+                  ),
+                  Icon(Icons.edit_rounded, size: 16, color: C.n700),
+                ],
+              ),
+            ),
+          if (s.rates.latest == null)
+            Text(S.current.ratesNone, style: body(12, color: C.n700)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: fetching ? null : update,
+            icon: fetching
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.public_rounded, size: 16),
+            label: Text(S.current.updateRates),
+          ),
+          const SizedBox(height: 8),
+          Text(S.current.ratesPrivacy, style: body(11.5, color: C.n700)),
+        ],
+      ),
     );
   }
 }

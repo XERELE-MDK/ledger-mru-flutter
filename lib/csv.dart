@@ -4,6 +4,7 @@
 // line ends, and the separators of the interface language — French Excel
 // expects ";" and decimal commas, English ",", and dots.
 
+import 'fx.dart';
 import 'l10n.dart';
 import 'model.dart';
 
@@ -28,8 +29,21 @@ String journalCsv(AppState s) {
     return quote ? '"${v.replaceAll('"', '""')}"' : v;
   }
 
+  // Books with currency accounts get two more columns: the amount in the
+  // account's currency and that currency.
+  final fx = s.hasForeign;
+  String fxNum(double v, String cur) {
+    final t = v.toStringAsFixed(decimalsOf(cur));
+    return fr ? t.replaceAll('.', ',') : t;
+  }
+
   final out = StringBuffer('﻿')
-    ..write(S.current.csvHeader.map(cell).join(sep))
+    ..write(
+      [
+        ...S.current.csvHeader,
+        if (fx) ...S.current.csvFxHeader,
+      ].map(cell).join(sep),
+    )
     ..write('\r\n');
   for (final (i, e) in s.sortedEntries.indexed) {
     // Debits first, as in the journal.
@@ -47,6 +61,10 @@ String journalCsv(AppState s) {
             num(l.dr),
             num(l.cr),
             cell(e.memo),
+            if (fx) ...[
+              l.fx != null && (a?.cur ?? '') != '' ? fxNum(l.fx!, a!.cur) : '',
+              l.fx != null ? a?.cur ?? '' : '',
+            ],
           ].join(sep),
         )
         ..write('\r\n');

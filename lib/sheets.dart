@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'files.dart';
 import 'format.dart';
+import 'fx.dart';
 import 'l10n.dart';
 import 'model.dart';
 import 'screens/journal.dart' show entryLines;
@@ -105,7 +106,73 @@ class _AddEntryState extends State<_AddEntry> {
   late String date;
   final amount = TextEditingController();
   final memo = TextEditingController();
+
+  /// MRU for one unit of the amount's currency, and the amount received in a
+  /// second currency (EUR account → USD account).
+  final rate = TextEditingController();
+  final other = TextEditingController();
+
+  /// The user typed the rate / the second amount: no more automatic value.
+  bool rateTyped = false, otherTyped = false;
+  bool fetching = false;
   String err = '';
+
+  String curOf(String? id) => id == null ? '' : s.byId[id]?.cur ?? '';
+
+  /// Currency of the amount typed: the one paid from, else the one received
+  /// in; '' = MRU.
+  String get mainCur {
+    final (d, c) = sides();
+    final cc = curOf(c);
+    return cc.isNotEmpty ? cc : curOf(d);
+  }
+
+  /// Second currency when both accounts hold different ones, else ''.
+  String get otherCur {
+    final (d, c) = sides();
+    final cd = curOf(d), cc = curOf(c);
+    return cd.isNotEmpty && cc.isNotEmpty && cd != cc ? cd : '';
+  }
+
+  double get rateNow => mainCur.isEmpty ? 1 : parseAmount(rate.text);
+
+  /// The amount in MRU, as the book records it.
+  double get mruAmount => round2(parseAmount(amount.text) * rateNow);
+
+  /// Puts the known rate (and the converted second amount) in the fields the
+  /// user has not typed in.
+  void fillRates() {
+    final m = mainCur, o = otherCur;
+    if (m.isNotEmpty && !rateTyped) {
+      final r = s.rateOf(m, date);
+      rate.text = r == null ? '' : fmtRate(r);
+    }
+    if (o.isNotEmpty && !otherTyped) {
+      final ro = s.rateOf(o, date), amt = parseAmount(amount.text);
+      other.text = ro == null || amt <= 0 || rateNow <= 0
+          ? ''
+          : f2(roundCur(amt * rateNow / ro, o), false);
+    }
+  }
+
+  /// Something that changes the currencies or the date happened.
+  void changed(VoidCallback f) => setState(() {
+    f();
+    err = '';
+    fillRates();
+  });
+
+  Future<void> getRate() async {
+    setState(() => fetching = true);
+    final ok = await s.updateRates(date);
+    if (!mounted) return;
+    setState(() {
+      fetching = false;
+      rateTyped = otherTyped = false;
+      fillRates();
+    });
+    if (!ok) toast(context, S.current.rateFailed);
+  }
 
   List<Account> catOpts(Kind k) {
     final t = switch (k) {
@@ -132,12 +199,15 @@ class _AddEntryState extends State<_AddEntry> {
     cr = v?.id;
     final t = todayStr();
     date = t.substring(0, 7) == s.month ? t : '${s.month}-01';
+    fillRates();
   }
 
   @override
   void dispose() {
     amount.dispose();
     memo.dispose();
+    rate.dispose();
+    other.dispose();
     super.dispose();
   }
 
@@ -145,10 +215,9 @@ class _AddEntryState extends State<_AddEntry> {
     final opts = catOpts(k);
     var c = opts.firstOrNull;
     if (k == Kind.transfer) c = opts.where((o) => o.id != via).firstOrNull ?? c;
-    setState(() {
+    changed(() {
       kind = k;
       cat = c?.id;
-      err = '';
     });
   }
 
@@ -161,6 +230,16 @@ class _AddEntryState extends State<_AddEntry> {
   void save() {
     final amt = parseAmount(amount.text);
     if (!(amt > 0)) return setState(() => err = S.current.errAmount);
+    final mc = mainCur, o = otherCur;
+    if (mc.isNotEmpty && !(rateNow > 0)) {
+      return setState(() => err = S.current.errRate);
+    }
+    final amtO = o.isEmpty ? 0.0 : parseAmount(other.text);
+    if (o.isNotEmpty && !(amtO > 0)) {
+      return setState(() => err = S.current.errAmount);
+    }
+    final mru = mruAmount;
+    if (!(mru > 0)) return setState(() => err = S.current.errAmount);
     final (d, c) = sides();
     if (d == null || c == null) {
       return setState(() => err = S.current.errBothAccounts);
@@ -181,12 +260,22 @@ class _AddEntryState extends State<_AddEntry> {
         id: newEntryId(),
         date: date,
         memo: m,
-        lines: [Line(d, amt, 0), Line(c, 0, amt)],
+        lines: [
+          Line(d, mru, 0, fxFor(d, mc, amt, o, amtO)),
+          Line(c, 0, mru, fxFor(c, mc, amt, o, amtO)),
+        ],
       ),
     );
     final nav = Navigator.of(context);
     toast(context, S.current.entrySaved);
     nav.pop();
+  }
+
+  /// The amount of account [id] in its own currency, or null for MRU.
+  double? fxFor(String id, String m, double amt, String o, double amtO) {
+    final cur = curOf(id);
+    if (cur.isEmpty) return null;
+    return roundCur(cur == m ? amt : amtO, cur);
   }
 
   Future<void> pickDate() async {
@@ -196,7 +285,7 @@ class _AddEntryState extends State<_AddEntry> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (picked != null) setState(() => date = dateStr(picked));
+    if (picked != null) changed(() => date = dateStr(picked));
   }
 
   @override
@@ -205,6 +294,8 @@ class _AddEntryState extends State<_AddEntry> {
     final acc = s.sortedAccounts;
     final (pDr, pCr) = sides();
     final pAmt = parseAmount(amount.text);
+    final mCur = mainCur, oCur = otherCur;
+    final mru = mruAmount;
     final gap = const SizedBox(height: 14);
 
     return SheetBody(
@@ -258,10 +349,7 @@ class _AddEntryState extends State<_AddEntry> {
                 Chip2(
                   label: a.name,
                   selected: a.id == cat,
-                  onTap: () => setState(() {
-                    cat = a.id;
-                    err = '';
-                  }),
+                  onTap: () => changed(() => cat = a.id),
                 ),
             ],
           ),
@@ -274,10 +362,7 @@ class _AddEntryState extends State<_AddEntry> {
           PillSelect<String>(
             value: via,
             items: [for (final a in viaOpts) (a.id, a.name)],
-            onChanged: (v) => setState(() {
-              via = v;
-              err = '';
-            }),
+            onChanged: (v) => changed(() => via = v),
           ),
         ] else
           Row(
@@ -294,10 +379,7 @@ class _AddEntryState extends State<_AddEntry> {
                         for (final a in acc)
                           (a.id, '${a.name} · ${S.current.typeLabel(a.type)}'),
                       ],
-                      onChanged: (v) => setState(() {
-                        dr = v;
-                        err = '';
-                      }),
+                      onChanged: (v) => changed(() => dr = v),
                     ),
                   ],
                 ),
@@ -314,10 +396,7 @@ class _AddEntryState extends State<_AddEntry> {
                         for (final a in acc)
                           (a.id, '${a.name} · ${S.current.typeLabel(a.type)}'),
                       ],
-                      onChanged: (v) => setState(() {
-                        cr = v;
-                        err = '';
-                      }),
+                      onChanged: (v) => changed(() => cr = v),
                     ),
                   ],
                 ),
@@ -325,7 +404,9 @@ class _AddEntryState extends State<_AddEntry> {
             ],
           ),
         gap,
-        FieldLabel(S.current.amountMru),
+        FieldLabel(
+          mCur.isEmpty ? S.current.amountMru : S.current.amountIn(mCur),
+        ),
         TextField(
           controller: amount,
           autofocus: false,
@@ -339,19 +420,84 @@ class _AddEntryState extends State<_AddEntry> {
             hintStyle: heading(24, color: C.n500),
             contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           ),
-          onChanged: (_) => setState(() => err = ''),
+          onChanged: (_) => changed(() {}),
         ),
         // What was understood, in this language's format ("1,250" → 1 250).
         if (amount.text.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 18),
             child: Text(
-              pAmt > 0
+              pAmt <= 0
+                  ? S.current.errAmount
+                  : mCur.isEmpty
                   ? S.current.amountPreview(s.fmt(pAmt))
-                  : S.current.errAmount,
+                  : '${fmtCur(pAmt, mCur)} ${mru > 0 ? S.current.mruValue(s.fmt(mru)) : ''}',
               style: body(12, color: pAmt > 0 ? C.n700 : C.a700, num: true),
             ),
           ),
+        if (mCur.isNotEmpty) ...[
+          gap,
+          FieldLabel(S.current.rateLabel(mCur)),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: rate,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  style: body(14, num: true),
+                  decoration: InputDecoration(
+                    hintText: '0',
+                    helperText: switch (s.rates.dateOf(mCur, date)) {
+                      final d? when !rateTyped => S.current.rateFrom(
+                        dayShort(d),
+                      ),
+                      _ => null,
+                    },
+                  ),
+                  onChanged: (_) => setState(() {
+                    rateTyped = true;
+                    err = '';
+                    if (!otherTyped) fillRates();
+                  }),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: fetching ? null : getRate,
+                icon: fetching
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.public_rounded, size: 16),
+                label: Text(S.current.fetchRate),
+              ),
+            ],
+          ),
+        ],
+        if (oCur.isNotEmpty) ...[
+          gap,
+          FieldLabel(S.current.receivedIn2(oCur)),
+          TextField(
+            controller: other,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\s]')),
+            ],
+            style: body(14, num: true),
+            decoration: const InputDecoration(hintText: '0'),
+            onChanged: (_) => setState(() {
+              otherTyped = true;
+              err = '';
+            }),
+          ),
+        ],
         gap,
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,7 +578,7 @@ class _AddEntryState extends State<_AddEntry> {
                         ),
                       ),
                       Text(
-                        s.fmt(pAmt),
+                        s.fmt(mru),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ],
@@ -449,7 +595,7 @@ class _AddEntryState extends State<_AddEntry> {
                           ),
                         ),
                         Text(
-                          s.fmt(pAmt),
+                          s.fmt(mru),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: C.n700,
@@ -569,7 +715,14 @@ class _AccountEditorState extends State<_AccountEditor> {
   final budget = TextEditingController();
   final code = TextEditingController();
   String type = 'expense';
+  String cur = '';
   String err = '';
+
+  /// Currencies are for what one has or owes.
+  bool get canHoldCurrency => type == 'asset' || type == 'liability';
+
+  /// The currency is fixed once entries use the account.
+  bool get curLocked => widget.id != null && s.accountInUse(widget.id!);
 
   /// Number proposed for a new account, until the user types their own.
   String? suggested;
@@ -588,6 +741,7 @@ class _AccountEditorState extends State<_AccountEditor> {
                 : a.budget.toString())
           : '';
       code.text = a.code;
+      cur = a.cur;
     } else if (s.isPro) {
       code.text = suggested = suggestCode(type, s.codesExcept(null));
     }
@@ -597,6 +751,7 @@ class _AccountEditorState extends State<_AccountEditor> {
   void retype(String v) {
     type = v;
     err = '';
+    if (!canHoldCurrency && !curLocked) cur = '';
     if (suggested != null && code.text == suggested) {
       code.text = suggested = suggestCode(v, s.codesExcept(widget.id));
     }
@@ -619,13 +774,20 @@ class _AccountEditorState extends State<_AccountEditor> {
     final b = type == 'expense' ? parseAmount(budget.text) : 0.0;
     final existing = widget.id == null ? null : s.byId[widget.id];
     final acc = existing != null
-        ? existing.copyWith(name: n, type: type, budget: b, code: c)
+        ? existing.copyWith(
+            name: n,
+            type: type,
+            budget: b,
+            code: c,
+            cur: curLocked ? existing.cur : cur,
+          )
         : Account(
             id: s.newAccountId(n),
             name: n,
             type: type,
             budget: b,
             code: c,
+            cur: cur,
           );
     s.upsertAccount(acc);
     toast(context, S.current.accountSaved);
@@ -685,6 +847,32 @@ class _AccountEditorState extends State<_AccountEditor> {
           items: [for (final t in typeOrder) (t, S.current.typeOption(t))],
           onChanged: (v) => setState(() => retype(v)),
         ),
+        if (canHoldCurrency || cur.isNotEmpty) ...[
+          gap,
+          FieldLabel(S.current.currency),
+          if (curLocked)
+            Text(
+              '${cur.isEmpty ? S.current.bookCurrency : cur} · ${S.current.currencyLocked}',
+              style: body(13, color: C.n700),
+            )
+          else ...[
+            PillSelect<String>(
+              value: cur,
+              items: [
+                ('', S.current.bookCurrency),
+                for (final c in currencies) (c, c),
+              ],
+              onChanged: (v) => setState(() => cur = v),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 18),
+              child: Text(
+                S.current.currencyHint,
+                style: body(12, color: C.n700),
+              ),
+            ),
+          ],
+        ],
         gap,
         FieldLabel(S.current.accountNumber),
         TextField(
@@ -920,4 +1108,135 @@ class _OpeningState extends State<_Opening> {
       ],
     );
   }
+}
+
+// ───────────────────────── Revaluation (1.4) ─────────────────────────
+
+Future<void> showRevalueSheet(BuildContext context) =>
+    _sheet(context, const _Revalue());
+
+/// Currency accounts at today's rate against their value in the book.
+class _Revalue extends StatefulWidget {
+  const _Revalue();
+  @override
+  State<_Revalue> createState() => _RevalueState();
+}
+
+class _RevalueState extends State<_Revalue> {
+  final date = todayStr();
+  bool fetching = false;
+
+  Future<void> getRates() async {
+    final s = AppScope.read(context);
+    setState(() => fetching = true);
+    final ok = await s.updateRates(date);
+    if (!mounted) return;
+    setState(() => fetching = false);
+    toast(context, ok ? S.current.ratesUpdated : S.current.rateFailed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final rows = s.revaluation(date);
+    const gap = SizedBox(height: 14);
+    return SheetBody(
+      footer: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(S.current.cancel),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 2,
+            child: FilledButton(
+              onPressed: rows.isEmpty
+                  ? null
+                  : () {
+                      final n = s.revalue(date);
+                      toast(context, S.current.revalued(n));
+                      Navigator.pop(context);
+                    },
+              child: Text(S.current.record),
+            ),
+          ),
+        ],
+      ),
+      children: [
+        Text(S.current.revalueTitle, style: heading(20)),
+        const SizedBox(height: 6),
+        Text(S.current.revalueHint, style: body(12.5, color: C.n700)),
+        gap,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: fetching ? null : getRates,
+            icon: fetching
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.public_rounded, size: 16),
+            label: Text(S.current.fetchRate),
+          ),
+        ),
+        gap,
+        if (rows.isEmpty)
+          Text(S.current.revalueNothing, style: body(13, color: C.n700))
+        else
+          for (final r in rows) ...[
+            Panel(
+              radius: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: DefaultTextStyle.merge(
+                style: body(12.5, num: true),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${s.label(r.account)} · ${fmtCur(s.normalBal(r.account, r.fx), r.account.cur)}',
+                      style: body(14, weight: FontWeight.w600),
+                    ),
+                    Text(
+                      '1 ${r.account.cur} = ${fmtRate(r.rate)} MRU',
+                      style: TextStyle(color: C.n700),
+                    ),
+                    const SizedBox(height: 4),
+                    _kv(
+                      S.current.inBook,
+                      s.fmt(s.normalBal(r.account, r.book)),
+                    ),
+                    _kv(
+                      S.current.atRate,
+                      s.fmt(s.normalBal(r.account, round2(r.fx * r.rate))),
+                    ),
+                    _kv(
+                      // A rise of what one has, or a fall of what one owes.
+                      r.diff > 0 ? S.current.gain : S.current.loss,
+                      s.fmt(r.diff.abs()),
+                      bold: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+      ],
+    );
+  }
+
+  Widget _kv(String k, String v, {bool bold = false}) => Row(
+    children: [
+      Expanded(child: Text(k)),
+      Text(
+        v,
+        style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400),
+      ),
+    ],
+  );
 }

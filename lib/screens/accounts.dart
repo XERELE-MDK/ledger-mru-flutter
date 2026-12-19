@@ -46,6 +46,14 @@ class AccountsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
         ],
+        if (s.hasForeign) ...[
+          OutlinedButton.icon(
+            onPressed: () => showRevalueSheet(context),
+            icon: const Icon(Icons.currency_exchange_rounded, size: 18),
+            label: Text(S.current.revalue),
+          ),
+          const SizedBox(height: 14),
+        ],
         for (final (title, hint, list) in groups)
           if (list.isNotEmpty) ...[
             Padding(
@@ -126,9 +134,25 @@ class AccountsScreen extends StatelessWidget {
                               ],
                             ),
                           ),
-                          Text(
-                            s.fmt(s.normalBal(a, s.rawBal(a.id, '9999-12-31'))),
-                            style: body(13, weight: FontWeight.w700, num: true),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                s.fmt(
+                                  s.normalBal(a, s.rawBal(a.id, '9999-12-31')),
+                                ),
+                                style: body(
+                                  13,
+                                  weight: FontWeight.w700,
+                                  num: true,
+                                ),
+                              ),
+                              if (s.fxBalText(a, '9999-12-31') case final fx?)
+                                Text(
+                                  fx,
+                                  style: body(11.5, color: C.n700, num: true),
+                                ),
+                            ],
                           ),
                         ],
                       ),

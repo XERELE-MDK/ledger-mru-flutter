@@ -8,6 +8,7 @@ The three repositories ([rust](https://github.com/XERELE-MDK/ledger-mru-rust), [
 ## [Unreleased]
 
 ### Added
+- **Currencies**: accounts in euros, dollars or yen; entries typed in the account's currency with the rate filled in (downloaded or typed by hand); exchange rates in Settings; **revaluation** to Exchange gains (766) / Exchange losses (666) ([doc](docs/currencies/FUNCTIONALITY.md)). New optional JSON keys `cur` (account) and `fx` (line); older versions ignore them and a merge never lets them remove them.
 - **Income statement** (month or year to date) and **balance sheet** (assets against equity and liabilities) in Reports ([doc](docs/reports/FUNCTIONALITY.md)).
 - **Account numbers** in classes 1–7 of the French / Mauritanian chart of accounts: optional, proposed in Accountant mode, numbered demo, "Number the accounts" button ([doc](docs/accounts-and-budgets/FUNCTIONALITY.md#account-numbers-and-classes)). New optional `code` key in the JSON file; older versions ignore it and a merge never lets them remove it.
 - **CSV export** of the journal for spreadsheets ([doc](docs/import-export/FUNCTIONALITY.md#csv-for-spreadsheets)).

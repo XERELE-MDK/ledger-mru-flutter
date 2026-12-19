@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'format.dart';
+import 'fx.dart';
 import 'l10n.dart';
 
 const typeOrder = ['asset', 'liability', 'equity', 'income', 'expense'];
@@ -25,6 +26,7 @@ class Account {
     this.budget = 0,
     this.updatedAt = 0,
     this.code = '',
+    this.cur = '',
   });
   final String id;
   final String name;
@@ -35,6 +37,14 @@ class Account {
   /// Its first digit is the class ([accountClass]).
   final String code;
 
+  /// Currency the account is held in ("EUR", "USD", "JPY"), '' = the book's
+  /// currency (MRU). Only assets and liabilities can have one. Its lines carry
+  /// the amount in that currency ([Line.fx]) next to their MRU value.
+  final String cur;
+
+  /// Held in a currency other than the book's.
+  bool get foreign => cur.isNotEmpty;
+
   /// Last edit in ms since the epoch (0 = demo / never edited). Newest wins on merge.
   final int updatedAt;
 
@@ -44,6 +54,7 @@ class Account {
     double? budget,
     int? updatedAt,
     String? code,
+    String? cur,
   }) => Account(
     id: id,
     name: name ?? this.name,
@@ -51,6 +62,7 @@ class Account {
     budget: budget ?? this.budget,
     updatedAt: updatedAt ?? this.updatedAt,
     code: code ?? this.code,
+    cur: cur ?? this.cur,
   );
 
   bool sameAs(Account o) =>
@@ -59,6 +71,7 @@ class Account {
       type == o.type &&
       budget == o.budget &&
       code == o.code &&
+      cur == o.cur &&
       updatedAt == o.updatedAt;
 
   /// Class in the chart of accounts (1 to 7): the first digit of [code], or
@@ -75,6 +88,7 @@ class Account {
     if (budget > 0) 'budget': budget,
     if (updatedAt != 0) 'updatedAt': updatedAt,
     if (code.isNotEmpty) 'code': code,
+    if (cur.isNotEmpty) 'cur': cur,
   };
   factory Account.fromJson(Map<String, dynamic> j) => Account(
     id: j['id'] as String,
@@ -83,6 +97,7 @@ class Account {
     budget: (j['budget'] as num?)?.toDouble() ?? 0,
     updatedAt: (j['updatedAt'] as num?)?.toInt() ?? 0,
     code: (j['code'] as String?)?.trim() ?? '',
+    cur: (j['cur'] as String?)?.trim().toUpperCase() ?? '',
   );
 }
 
@@ -177,22 +192,54 @@ bool sameEntry(Entry a, Entry b) {
   if (a.lines.length != b.lines.length) return false;
   for (var i = 0; i < a.lines.length; i++) {
     final (x, y) = (a.lines[i], b.lines[i]);
-    if (x.a != y.a || x.dr != y.dr || x.cr != y.cr) return false;
+    if (x.a != y.a || x.dr != y.dr || x.cr != y.cr || x.fx != y.fx) {
+      return false;
+    }
   }
   return true;
 }
 
 class Line {
-  const Line(this.a, this.dr, this.cr);
+  const Line(this.a, this.dr, this.cr, [this.fx]);
   final String a;
+
+  /// Debit and credit, always in the book's currency (MRU).
   final double dr;
   final double cr;
-  Map<String, dynamic> toJson() => {'a': a, 'dr': dr, 'cr': cr};
+
+  /// On an account held in a currency: the amount in that currency, on the
+  /// same side as [dr] / [cr] (never negative). null = none (MRU account);
+  /// 0 = a revaluation line, which changes only the MRU value.
+  final double? fx;
+
+  /// Signed amount in the account's currency (debit +, credit −).
+  double get fxRaw => fx == null ? 0 : (dr > 0 ? fx! : -fx!);
+
+  Map<String, dynamic> toJson() => {
+    'a': a,
+    'dr': dr,
+    'cr': cr,
+    if (fx != null) 'fx': fx,
+  };
   factory Line.fromJson(Map<String, dynamic> j) => Line(
     j['a'] as String,
     (j['dr'] as num).toDouble(),
     (j['cr'] as num).toDouble(),
+    (j['fx'] as num?)?.toDouble(),
   );
+}
+
+/// Same entry, except that [b] lost the currency amounts of [a] (it went
+/// through a version before 1.4, which knows nothing of them).
+bool sameButFx(Entry a, Entry b) {
+  if (a.id != b.id || a.date != b.date || a.memo != b.memo) return false;
+  if (a.lines.length != b.lines.length) return false;
+  for (var i = 0; i < a.lines.length; i++) {
+    final (x, y) = (a.lines[i], b.lines[i]);
+    if (x.a != y.a || x.dr != y.dr || x.cr != y.cr) return false;
+    if (y.fx != null && x.fx != y.fx) return false;
+  }
+  return true;
 }
 
 class Entry {
@@ -322,6 +369,9 @@ enum AppTab { home, journal, ledger, reports, accounts }
 class AppState extends ChangeNotifier {
   static const _key = 'ledger-mru-v1';
 
+  /// Exchange rates known on this device (not part of the ledger file).
+  static const ratesKey = 'ledger-mru-rates';
+
   /// Stored ledgers that could not be read, kept exactly as they were.
   static const damagedKey = 'ledger-mru-damaged';
   SharedPreferences? _prefs;
@@ -340,6 +390,12 @@ class AppState extends ChangeNotifier {
 
   List<Account> accounts = [];
   List<Entry> entries = [];
+
+  /// Exchange rates, MRU for one unit, by date (see fx.dart).
+  Rates rates = Rates();
+
+  /// How rates are fetched (replaced in tests).
+  Fetch fetchJson = httpJson;
   String mode = 'simple'; // 'simple' | 'pro'
   bool hints = true;
   bool khoums = false;
@@ -388,6 +444,9 @@ class AppState extends ChangeNotifier {
     try {
       raw = _prefs!.getString(_key);
     } catch (_) {} // not text: nothing of ours to lose
+    try {
+      rates = Rates.fromJsonString(_prefs!.getString(ratesKey));
+    } catch (_) {}
     try {
       damagedCopies = _prefs!.getStringList(damagedKey) ?? const [];
     } catch (_) {
@@ -873,6 +932,128 @@ class AppState extends ChangeNotifier {
     return r;
   }
 
+  /// Signed balance of [id] in its own currency (debit +) up to date [to].
+  double fxRawBal(String id, String to) {
+    double r = 0;
+    for (final e in sortedEntries) {
+      if (e.date.compareTo(to) > 0) break;
+      for (final l in e.lines) {
+        if (l.a == id) r += l.fxRaw;
+      }
+    }
+    return r;
+  }
+
+  /// Balance of a currency account in its currency, on its normal side
+  /// ("1 200,00 €"), or null for an MRU account.
+  String? fxBalText(Account a, String to) =>
+      a.foreign ? fmtCur(normalBal(a, fxRawBal(a.id, to)), a.cur) : null;
+
+  /// Does any account hold a currency?
+  bool get hasForeign => accounts.any((a) => a.foreign);
+
+  // ---------- exchange rates ----------
+
+  /// MRU for one unit of [cur] on [date] (or the last known before), or null.
+  double? rateOf(String cur, String date) => rates.at(cur, date);
+
+  void _saveRates() => _prefs?.setString(ratesKey, rates.toJsonString());
+
+  /// Fetches the rates of [date] (today by default). Returns false when no
+  /// source answered (no connection…): the rates known so far stay.
+  Future<bool> updateRates([String? date]) async {
+    final today = todayStr();
+    final d = date ?? today;
+    try {
+      final r = await fetchRates(d, today: today, fetch: fetchJson);
+      rates.put(d, r, 'online');
+    } catch (_) {
+      return false;
+    }
+    _saveRates();
+    notifyListeners();
+    return true;
+  }
+
+  /// A rate typed by hand, for [date].
+  void setRate(String cur, String date, double rate) {
+    if (!(rate > 0)) return;
+    rates.put(date, {cur: rate}, 'manual');
+    _saveRates();
+    notifyListeners();
+  }
+
+  // ---------- revaluation ----------
+
+  /// For each account held in a currency, at [date]: its balance in that
+  /// currency, the rate, its MRU value in the book and what it is worth at the
+  /// rate ([diff] > 0 = exchange gain). Accounts with no rate are left out.
+  List<({Account account, double fx, double rate, double book, double diff})>
+  revaluation(String date) {
+    final out =
+        <
+          ({Account account, double fx, double rate, double book, double diff})
+        >[];
+    for (final a in sortedAccounts) {
+      if (!a.foreign) continue;
+      final rate = rateOf(a.cur, date);
+      if (rate == null) continue;
+      final fx = fxRawBal(a.id, date), book = rawBal(a.id, date);
+      final diff = round2(round2(fx * rate) - book);
+      if (diff.abs() >= 0.005) {
+        out.add((account: a, fx: fx, rate: rate, book: book, diff: diff));
+      }
+    }
+    return out;
+  }
+
+  /// Records the [revaluation] at [date]: one entry per account, against
+  /// "Exchange gains" (766) or "Exchange losses" (666), created when missing.
+  /// Returns how many entries were recorded.
+  int revalue(String date) {
+    final rows = revaluation(date);
+    if (rows.isEmpty) return 0;
+    final gain = _fxAccount('income', '766', 'fx-gain', S.current.fxGains);
+    final loss = _fxAccount('expense', '666', 'fx-losses', S.current.fxLosses);
+    final add = <Entry>[];
+    for (final r in rows) {
+      final d = r.diff;
+      add.add(
+        Entry(
+          id: newEntryId(),
+          date: date,
+          memo: S.current.revaluationMemo(r.account.name, r.account.cur),
+          lines: d > 0
+              ? [Line(r.account.id, d, 0, 0), Line(gain, 0, d)]
+              : [Line(loss, -d, 0), Line(r.account.id, 0, -d, 0)],
+        ),
+      );
+    }
+    entries = [...entries, ...add];
+    _changed();
+    return add.length;
+  }
+
+  /// Id of the account numbered [code] (or with id [id]); created if missing.
+  String _fxAccount(String type, String code, String id, String name) {
+    final a =
+        accounts.where((a) => a.code == code && a.type == type).firstOrNull ??
+        byId[id];
+    if (a != null) return a.id;
+    final taken = codesExcept(null).toSet();
+    final acc = Account(
+      id: byId.containsKey(id) ? newAccountId(id) : id,
+      name: name,
+      type: type,
+      code: taken.contains(code) ? '' : code,
+      updatedAt: nowMs(),
+    );
+    accounts = [...accounts, acc];
+    deletedAccounts = deletedAccounts.where((t) => t.id != acc.id).toList();
+    _invalidate();
+    return acc.id;
+  }
+
   /// Balance shown on the account's normal side.
   double normalBal(Account a, double raw) =>
       normalSide[a.type] == 'dr' ? raw : -raw;
@@ -1109,6 +1290,11 @@ class LedgerFile {
     if (f.accounts.any((a) => !typeOrder.contains(a.type))) {
       throw FormatException(S.current.errUnknownType);
     }
+    if (f.accounts.any(
+      (a) => a.cur.isNotEmpty && !RegExp(r'^[A-Z]{3}$').hasMatch(a.cur),
+    )) {
+      throw FormatException(S.current.errMalformed);
+    }
     final date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
     for (final e in f.entries) {
       // A real calendar date: "2026-13-45" matches the pattern but is not one.
@@ -1119,6 +1305,9 @@ class LedgerFile {
       final cr = e.lines.fold(0.0, (t, l) => t + l.cr);
       if ((dr - cr).abs() >= 0.005) {
         throw FormatException(S.current.errUnbalanced(e.memo, e.date));
+      }
+      if (e.lines.any((l) => l.fx != null && !(l.fx! >= 0 && l.fx!.isFinite))) {
+        throw FormatException(S.current.errMalformed);
       }
       final unknown = e.lines.where((l) => !ids.contains(l.a)).firstOrNull;
       if (unknown != null) {
@@ -1191,7 +1380,9 @@ List<Tombstone> _unionTombstones(List<Tombstone> a, List<Tombstone> b) {
     final x = byId[e.id];
     if (x != null) {
       // The same demo entry in two languages is no conflict: each keeps its own.
-      if (!isDemoEntry(e.id) && !sameEntry(x, e)) r.conflicts++;
+      if (!isDemoEntry(e.id) && !sameEntry(x, e) && !sameButFx(x, e)) {
+        r.conflicts++;
+      }
     } else if (!gone.contains(e.id) && !localIds.contains(e.id)) {
       entries.add(e);
       byId[e.id] = e;
@@ -1208,6 +1399,10 @@ List<Tombstone> _unionTombstones(List<Tombstone> a, List<Tombstone> b) {
     if (i >= 0 && a.code.isEmpty && accounts[i].code.isNotEmpty) {
       a = a.copyWith(code: accounts[i].code);
     }
+    // Nor do versions before 1.4 of currencies.
+    if (i >= 0 && a.cur.isEmpty && accounts[i].cur.isNotEmpty) {
+      a = a.copyWith(cur: accounts[i].cur);
+    }
     if (i < 0) {
       accounts.add(a);
       r.accountsAdded++;
@@ -1217,7 +1412,8 @@ List<Tombstone> _unionTombstones(List<Tombstone> a, List<Tombstone> b) {
       if (x.name != a.name ||
           x.type != a.type ||
           x.budget != a.budget ||
-          x.code != a.code) {
+          x.code != a.code ||
+          x.cur != a.cur) {
         r.accountsUpdated++;
       }
       accounts[i] = a;

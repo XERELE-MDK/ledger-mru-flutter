@@ -1102,6 +1102,11 @@ class S {
     _t('Description', 'Libellé', '摘要'),
   ];
 
+  List<String> get csvFxHeader => [
+    _t('Amount in currency', 'Montant en devise', '通貨建て金額'),
+    _t('Currency', 'Devise', '通貨'),
+  ];
+
   // ───────── about (1.3) ─────────
   String get about => _t('About', 'À propos', 'このアプリについて');
   String versionLabel(String v) => _t('Version $v', 'Version $v', 'バージョン$v');
@@ -1114,4 +1119,94 @@ class S {
     'フォント：SIL Open Font License 1.1。',
   );
   String get sourceCode => _t('Source code', 'Code source', 'ソースコード');
+
+  // ───────── currencies (1.4) ─────────
+  String get currency => _t('Currency', 'Devise', '通貨');
+  String get bookCurrency => _t('MRU (the book)', 'MRU (le livre)', 'MRU（帳簿）');
+  String get currencyHint => _t(
+    'An account in euros, dollars or yen keeps its balance in that currency; the book shows it in MRU at the rate of each entry.',
+    'Un compte en euros, dollars ou yens garde son solde dans cette devise ; le livre le compte en MRU au taux de chaque écriture.',
+    'ユーロ・ドル・円の勘定は残高をその通貨で持ち、帳簿では各仕訳のレートでMRUに換算します。',
+  );
+  String get currencyLocked => _t(
+    'This account has entries: its currency can no longer change.',
+    'Ce compte a des écritures : sa devise ne peut plus changer.',
+    'この勘定には仕訳があるため、通貨は変更できません。',
+  );
+  String get currencyOnlyBalance => _t(
+    'Only assets and debts can be held in a currency.',
+    'Seuls les avoirs et les dettes peuvent être tenus en devise.',
+    '通貨で持てるのは資産と負債だけです。',
+  );
+  String amountIn(String cur) =>
+      _t('Amount ($cur)', 'Montant ($cur)', '金額（$cur）');
+  String receivedIn2(String cur) =>
+      _t('Received ($cur)', 'Reçu ($cur)', '受取額（$cur）');
+  String rateLabel(String cur) =>
+      _t('Rate: 1 $cur in MRU', 'Taux : 1 $cur en MRU', 'レート：1 $cur＝MRU');
+  String get fetchRate => _t('Get the rate', 'Chercher le taux', 'レートを取得');
+  String get rateFailed => _t(
+    'No rate found (no connection?). Type it by hand.',
+    'Aucun taux trouvé (pas de connexion ?). Tapez-le à la main.',
+    'レートが見つかりません（接続なし？）。手で入力してください。',
+  );
+  String rateFrom(String date) =>
+      _t('Rate of $date', 'Taux du $date', '$dateのレート');
+  String get errRate => _t(
+    'Enter the exchange rate.',
+    'Indiquez le taux de change.',
+    '為替レートを入力してください。',
+  );
+  String mruValue(String v) => _t('= $v MRU', '= $v MRU', '＝ $v MRU');
+  String get exchangeRates => _t('Exchange rates', 'Taux de change', '為替レート');
+  String get updateRates => _t('Update', 'Mettre à jour', '更新');
+  String ratesOf(String date) =>
+      _t('Rates of $date', 'Taux du $date', '$dateのレート');
+  String get ratesNone => _t(
+    'No rate yet: update them or type one.',
+    'Aucun taux pour l’instant : mettez-les à jour ou tapez-en un.',
+    'まだレートがありません。更新するか入力してください。',
+  );
+  String get ratesUpdated =>
+      _t('Rates updated', 'Taux mis à jour', 'レートを更新しました');
+  String get ratesManual => _t('typed by hand', 'tapé à la main', '手入力');
+  String get ratesOnline => _t('online', 'en ligne', 'オンライン');
+  String get ratesPrivacy => _t(
+    'Only public rates are downloaded (open.er-api.com, currency-api on jsDelivr). Nothing of your book leaves the device.',
+    'Seuls des taux publics sont téléchargés (open.er-api.com, currency-api sur jsDelivr). Rien de votre livre ne quitte l’appareil.',
+    '公開レートだけをダウンロードします（open.er-api.com、jsDelivrのcurrency-api）。帳簿のデータは端末から出ません。',
+  );
+  String get fxGains => _t('Exchange gains', 'Gains de change', '為替差益');
+  String get fxLosses => _t('Exchange losses', 'Pertes de change', '為替差損');
+  String revaluationMemo(String name, String cur) => _t(
+    'Revaluation $name ($cur)',
+    'Réévaluation $name ($cur)',
+    '$name（$cur）の評価替え',
+  );
+  String get revalue => _t('Revalue', 'Réévaluer', '評価替え');
+  String get revalueTitle => _t(
+    'Revalue at the rate of the day',
+    'Réévaluer au taux du jour',
+    'その日のレートで評価替え',
+  );
+  String get revalueHint => _t(
+    'What the currency accounts are worth at the rate, against their value in the book. The difference goes to exchange gains (766) or losses (666).',
+    'Ce que valent les comptes en devise au taux, face à leur valeur dans le livre. L’écart va en gains (766) ou pertes (666) de change.',
+    '通貨建て勘定のレート換算額と帳簿価額の差額を為替差益（766）または差損（666）に計上します。',
+  );
+  String get revalueNothing => _t(
+    'Nothing to revalue: the book already matches the rates.',
+    'Rien à réévaluer : le livre suit déjà les taux.',
+    '評価替えするものはありません。',
+  );
+  String revalued(int n) => _t(
+    '$n revaluation${n == 1 ? '' : 's'} recorded',
+    '$n réévaluation${n <= 1 ? '' : 's'} enregistrée${n <= 1 ? '' : 's'}',
+    '$n件の評価替えを記録しました',
+  );
+  String get inBook => _t('In the book', 'Dans le livre', '帳簿価額');
+  String get atRate => _t('At the rate', 'Au taux', 'レート換算');
+  String get gain => _t('Gain', 'Gain', '差益');
+  String get loss => _t('Loss', 'Perte', '差損');
+  String get record => _t('Record', 'Enregistrer', '記録');
 }

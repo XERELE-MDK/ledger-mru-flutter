@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../format.dart';
+import '../fx.dart';
 import '../l10n.dart';
 import '../model.dart';
 import '../sheets.dart';
@@ -185,7 +186,12 @@ List<Widget> entryLines(
               child: Padding(
                 padding: EdgeInsets.only(left: l.dr > 0 ? 0 : 18),
                 child: Text(
-                  l.dr > 0 ? s.labelOf(l.a) : S.current.to(s.labelOf(l.a)),
+                  (l.dr > 0 ? s.labelOf(l.a) : S.current.to(s.labelOf(l.a))) +
+                      switch ((l.fx, s.byId[l.a]?.cur)) {
+                        (final fx?, final cur?) when fx > 0 && cur != '' =>
+                          ' · ${fmtCur(fx, cur)}',
+                        _ => '',
+                      },
                   style: body(
                     size,
                     color: boldName ? C.text : C.n800,

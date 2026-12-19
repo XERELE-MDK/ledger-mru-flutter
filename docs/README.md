@@ -13,6 +13,7 @@ One feature = one folder:
 | [Reports](reports/FUNCTIONALITY.md) | Trial balance, 6-month comparison, budgets | [code](reports/CODE_WALKTHROUGH.md) |
 | [Accounts and budgets](accounts-and-budgets/FUNCTIONALITY.md) | Create, edit, delete; monthly budget | [code](accounts-and-budgets/CODE_WALKTHROUGH.md) |
 | [Opening balances](opening-balances/FUNCTIONALITY.md) | What you own and owe on day one | [code](opening-balances/CODE_WALKTHROUGH.md) |
+| [Currencies](currencies/FUNCTIONALITY.md) | Accounts in euros, dollars or yen; exchange rates; revaluation | [code](currencies/CODE_WALKTHROUGH.md) |
 | [Empty book and demo](empty-book-and-demo/FUNCTIONALITY.md) | Try it with examples, then start for real | [code](empty-book-and-demo/CODE_WALKTHROUGH.md) |
 | [Home screens](home-screens/FUNCTIONALITY.md) | Four ways to look at the month | [code](home-screens/CODE_WALKTHROUGH.md) |
 | [Themes](themes/FUNCTIONALITY.md) | Six complete themes: colours and fonts | [code](themes/CODE_WALKTHROUGH.md) |

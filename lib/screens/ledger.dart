@@ -102,6 +102,8 @@ class LedgerScreen extends StatelessWidget {
                             style: body(11, color: C.n700),
                           ),
                           Text(s.fmt(s.normalBal(la, run)), style: heading(20)),
+                          if (s.fxBalText(la, '$ym-31') case final fx?)
+                            Text(fx, style: body(12, color: C.n700, num: true)),
                         ],
                       ),
                     ),
