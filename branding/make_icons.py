@@ -1,134 +1,150 @@
 #!/usr/bin/env python3
-"""Generates every Ledger MRU icon from one drawing (v1.1 open-book icon).
+"""Generates every Ledger MRU icon from the GIMP logo (v1.3: ledger + bar chart,
+with the Gamunitz badge bottom right, from branding/gamunitz/gamunitz-symbol.png).
 
-The book is drawn once, as stroke centre lines in the 1254 px grid of the
-reference image (reference.png). Everything else is derived:
+The source is branding/logo.xcf, drawn in GIMP 3.2 on a 1024 px canvas, layers
+from bottom to top: Background (terracotta rounded square), Cover (green edge
+under the pages), Pages (cream), Ink (text lines, spine, bars). After editing
+it, export each layer to branding/logo/ (File → Export As, one layer visible at a
+time) as cover.png, pages.png, ink.png, and the whole image as full.png.
 
-  ledger-mru-foreground.svg   adaptive-icon foreground, 108 grid
-  ledger-mru.svg              full icon (rounded square), desktop + legacy Android
-  ledger-mru.png              the same, 256 px
-  assets/icon/ledger-mru.png  the same, shown in Settings → About
-  --android <res dir>         drawable/ic_launcher_foreground.xml + mipmap-*/ic_launcher.png
+Everything else is derived:
+
+  ledger-mru.png              full icon, 256 px
+  ledger-mru.svg              the same, 512 px PNG wrapped in an SVG (Linux packages)
+  assets/icon/ledger-mru.png  full icon, 256 px, shown in Settings → About
+  --android <res dir>         mipmap-*/ic_launcher.png (Android 7)
+                              drawable-nodpi/ic_launcher_foreground.png (adaptive icon)
+                              drawable-nodpi/ic_launcher_monochrome.png (themed icon)
   --png <file>                one more 256 px copy (the Slint window icon)
+  --svg <file>                one more copy of ledger-mru.svg
 
-    python3 branding/make_icons.py [--android android/app/src/main/res] [--png <file>]
+    python3 branding/make_icons.py [--android android/app/src/main/res] [--png <file>] [--svg <file>]
 
-Needs `resvg` on PATH.
+Needs Pillow.
 """
 import argparse
-import re
-import subprocess
+import base64
+import io
 from pathlib import Path
 
+from PIL import Image, ImageChops, ImageDraw
+
 BRAND = Path(__file__).resolve().parent
+LOGO = BRAND / "logo"
+COMPANY = BRAND / "gamunitz" / "gamunitz-symbol.png"
 
-BG = "#C67139"     # terracotta, = ic_launcher_background and the app accent
-FG = "#F5EAD8"     # cream, = app background
+# Company badge, bottom right of the book (1024 px grid of the logo layers):
+# a cream disc with the Gamunitz G, cut out of the book by a terracotta ring.
+BADGE_CX, BADGE_CY, BADGE_R, BADGE_GAP = 790, 790, 165, 20
+TERRACOTTA, CREAM = "#C67139", "#F5EAD8"
 
-# ── The drawing (source pixels, centre lines) ────────────────────────────────
-LEFT_PAGE = ("M627 425 C627 405 618 392 600 380 C555 343 485 325 405 325 "
-             "C345 325 285 338 238 355 C218 362 206 377 206 398 L206 838 "
-             "C206 855 218 864 234 858 C285 838 345 825 405 825 "
-             "C480 825 555 845 605 880 C613 887 620 893 627 893 Z")
-SPINE = "M627 425 L627 893"
-TEXT_LINES = [(311, 521, y) for y in (488, 602, 715)]
-OUTLINE_W, LINE_W = 50, 41
-MIRROR = 1254                    # right page: x' = MIRROR - x (symmetric about the spine)
-CX, CY = 627, 609.5              # centre of the book's bounding box
-
-NUM = re.compile(r"[A-Za-z]|-?\d+(?:\.\d+)?")
+# Adaptive icon: 108 dp canvas, the mark must stay inside the 66 dp safe circle.
+ADAPTIVE_PX = 432                     # 108 dp at xxxhdpi
+SAFE_DIAMETER = 66 / 108 * ADAPTIVE_PX
+MARGIN = 0.94                         # a little air inside the circle
 
 
-def map_xy(d, fx, fy=lambda y: y):
-    """Applies fx to every x and fy to every y of an absolute M/L/C path."""
-    out, i = [], 0
-    for t in NUM.findall(d):
-        if t.isalpha():
-            out.append(t)
-            i = 0
-        else:
-            v = float(t)
-            out.append(f"{(fx(v) if i % 2 == 0 else fy(v)):.2f}".rstrip("0").rstrip("."))
-            i += 1
-    return " ".join(out)
+def layer(name):
+    return Image.open(LOGO / f"{name}.png").convert("RGBA")
 
 
-def outline():
-    return " ".join([LEFT_PAGE, map_xy(LEFT_PAGE, lambda x: MIRROR - x), SPINE])
+def badge(size=1024):
+    """The company badge on a transparent canvas, plus its alpha without the G (monochrome)."""
+    out = Image.new("RGBA", (size, size))
+    d = ImageDraw.Draw(out)
+    cx, cy, r, gap = BADGE_CX, BADGE_CY, BADGE_R, BADGE_GAP
+    d.ellipse((cx - r - gap, cy - r - gap, cx + r + gap, cy + r + gap), fill=TERRACOTTA)
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=CREAM)
+    disc = Image.new("L", (size, size))
+    ImageDraw.Draw(disc).ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
+    g = Image.open(COMPANY).convert("RGBA")
+    g = g.crop(g.getbbox())
+    k = 1.25 * r / max(g.size)
+    g = g.resize((round(g.width * k), round(g.height * k)), Image.LANCZOS)
+    at = (round(cx - g.width / 2 + r * 0.03), round(cy - g.height / 2))
+    out.alpha_composite(g, at)
+    g_alpha = Image.new("L", (size, size))
+    g_alpha.paste(g.getchannel("A"), at)
+    return out, ImageChops.subtract(disc, g_alpha), disc
 
 
-def lines():
-    parts = []
-    for a, b, y in TEXT_LINES:
-        parts += [f"M{a} {y} L{b} {y}", f"M{MIRROR - b} {y} L{MIRROR - a} {y}"]
-    return " ".join(parts)
-
-
-def place(d, scale, cx, cy):
-    """Scales the drawing by `scale` and centres it on (cx, cy)."""
-    return map_xy(d, lambda x: cx + (x - CX) * scale, lambda y: cy + (y - CY) * scale)
-
-
-def svg_strokes(scale, cx, cy):
-    return (f'<g fill="none" stroke="{FG}" stroke-linecap="round" stroke-linejoin="round">'
-            f'<path stroke-width="{OUTLINE_W * scale:.2f}" d="{place(outline(), scale, cx, cy)}"/>'
-            f'<path stroke-width="{LINE_W * scale:.2f}" d="{place(lines(), scale, cx, cy)}"/></g>')
-
-
-# Adaptive icon: 108 grid, the book stays inside the 66-wide safe circle
-# (farthest corner ≈ 30 units from the centre, limit 33).
-ADAPTIVE_SCALE = 0.058
-# Full icon: rounded square on a 256 grid, book ≈ 60 % of the width.
-FULL_SCALE = 0.172
-
-
-def write(path, text):
+def save(img, path, size=None):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    if size:
+        img = img.resize((size, size), Image.LANCZOS)
+    img.save(path, optimize=True)
+    print("wrote", path, f"({img.width}px)")
+
+
+def svg_wrap(img, path):
+    buf = io.BytesIO()
+    img.resize((512, 512), Image.LANCZOS).save(buf, "PNG", optimize=True)
+    data = base64.b64encode(buf.getvalue()).decode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('<svg xmlns="http://www.w3.org/2000/svg" '
+                    'xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512">'
+                    f'<image width="512" height="512" xlink:href="data:image/png;base64,{data}"/>'
+                    "</svg>\n")
     print("wrote", path)
 
 
-def render(svg, png, size):
-    png.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["resvg", "-w", str(size), "-h", str(size), str(svg), str(png)], check=True)
-    print("wrote", png, f"({size}px)")
+def fit_in_safe_zone(mark):
+    """Crops the mark to its content and centres it inside the adaptive safe circle."""
+    box = mark.getbbox()
+    mark = mark.crop(box)
+    diagonal = (mark.width ** 2 + mark.height ** 2) ** 0.5
+    scale = SAFE_DIAMETER * MARGIN / diagonal
+    mark = mark.resize((round(mark.width * scale), round(mark.height * scale)), Image.LANCZOS)
+    out = Image.new("RGBA", (ADAPTIVE_PX, ADAPTIVE_PX))
+    out.alpha_composite(mark, ((ADAPTIVE_PX - mark.width) // 2, (ADAPTIVE_PX - mark.height) // 2))
+    return out
+
+
+def monochrome(cover, pages, ink):
+    """One-colour version for Android themed icons: the book's shape with the ink cut out,
+    and the badge disc with the G cut out (separated from the book by a gap)."""
+    _, chip, disc = badge()
+    shape = ImageChops.lighter(cover.getchannel("A"), pages.getchannel("A"))
+    shape = ImageChops.subtract(shape, ink.getchannel("A"))
+    ring = Image.new("L", disc.size)
+    cx, cy, r = BADGE_CX, BADGE_CY, BADGE_R + BADGE_GAP
+    ImageDraw.Draw(ring).ellipse((cx - r, cy - r, cx + r, cy + r), fill=255)
+    shape = ImageChops.subtract(shape, ring)
+    shape = ImageChops.lighter(shape, chip)
+    out = Image.new("RGBA", shape.size, (255, 255, 255, 0))
+    out.putalpha(shape)
+    return out
 
 
 def main():
     args = argparse.ArgumentParser()
     args.add_argument("--android", type=Path)
     args.add_argument("--png", type=Path)
+    args.add_argument("--svg", type=Path)
     args = args.parse_args()
-    fg_svg = BRAND / "ledger-mru-foreground.svg"
-    write(fg_svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">'
-          + svg_strokes(ADAPTIVE_SCALE, 54, 54) + "</svg>\n")
 
-    full_svg = BRAND / "ledger-mru.svg"
-    write(full_svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">'
-          f'<rect x="8" y="8" width="240" height="240" rx="54" fill="{BG}"/>'
-          + svg_strokes(FULL_SCALE, 128, 128) + "</svg>\n")
-
-    render(full_svg, BRAND / "ledger-mru.png", 256)
-    render(full_svg, BRAND.parent / "assets/icon/ledger-mru.png", 256)
+    full = layer("full")
+    company, _, _ = badge()
+    full.alpha_composite(company)
+    save(full, BRAND / "ledger-mru.png", 256)
+    save(full, BRAND.parent / "assets/icon/ledger-mru.png", 256)
+    svg_wrap(full, BRAND / "ledger-mru.svg")
     if args.png:
-        render(full_svg, args.png, 256)
-    if args.android:
-        s = ADAPTIVE_SCALE
-        path_xml = lambda w, d: (
-            f'    <path android:strokeColor="{FG}" android:strokeWidth="{w * s:.2f}"\n'
-            '        android:strokeLineCap="round" android:strokeLineJoin="round"\n'
-            f'        android:pathData="{place(d, s, 54, 54)}" />\n')
-        write(args.android / "drawable/ic_launcher_foreground.xml",
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              "<!-- Generated by branding/make_icons.py: open book (v1.1), cream on the\n"
-              "     terracotta background, inside the adaptive-icon safe zone. -->\n"
-              '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
-              '    android:width="108dp" android:height="108dp"\n'
-              '    android:viewportWidth="108" android:viewportHeight="108">\n'
-              + path_xml(OUTLINE_W, outline()) + path_xml(LINE_W, lines()) + "</vector>\n")
+        save(full, args.png, 256)
+    if args.svg:
+        svg_wrap(full, args.svg)
 
+    if args.android:
+        res = args.android
+        cover, pages, ink = layer("cover"), layer("pages"), layer("ink")
+        mark = Image.alpha_composite(Image.alpha_composite(cover, pages), ink)
+        mark.alpha_composite(badge()[0])
+        save(fit_in_safe_zone(mark), res / "drawable-nodpi/ic_launcher_foreground.png")
+        save(fit_in_safe_zone(monochrome(cover, pages, ink)),
+             res / "drawable-nodpi/ic_launcher_monochrome.png")
         for folder, size in [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]:
-            render(full_svg, args.android / f"mipmap-{folder}/ic_launcher.png", size)
+            save(full, res / f"mipmap-{folder}/ic_launcher.png", size)
 
 
 if __name__ == "__main__":

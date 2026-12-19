@@ -12,6 +12,8 @@ The three repositories ([rust](https://github.com/XERELE-MDK/ledger-mru-rust), [
 - **Account numbers** in classes 1–7 of the French / Mauritanian chart of accounts: optional, proposed in Accountant mode, numbered demo, "Number the accounts" button ([doc](docs/accounts-and-budgets/FUNCTIONALITY.md#account-numbers-and-classes)). New optional `code` key in the JSON file; older versions ignore it and a merge never lets them remove it.
 - **CSV export** of the journal for spreadsheets ([doc](docs/import-export/FUNCTIONALITY.md#csv-for-spreadsheets)).
 - **About** section in Settings: version, licence, source code, fonts.
+- Company: **Gamunitz** (shown in About; logo in `branding/gamunitz/`).
+- New **logo** drawn in GIMP (`branding/logo.xcf`): an open ledger with a bar chart; `branding/make_icons.py` now builds every icon from its exported layers.
 ### Changed
 - Trial balance grouped by type (by class in Accountant mode) with subtotals; shaded rows in reports and the ledger; numbers in front of account names in Accountant mode.
 - Accounts are sorted by number within their type.
